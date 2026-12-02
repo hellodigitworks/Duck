@@ -1,16 +1,11 @@
 /* Duck stats, the local page. The landing page's paper, ink and one orange, with a dark side for night.
-   Numbers in Inter, the one headline in Exposure. */
+   Graphite Sans Medium throughout. */
 
 @font-face {
-  font-family: "Exposure";
-  src: url("../site/fonts/exposure-30.otf") format("opentype");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Inter";
-  src: url("../site/fonts/inter.woff2") format("woff2");
-  font-weight: 400 700;
+  font-family: "Graphite Sans";
+  src: url("../site/fonts/GraphiteSans-Medium.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
   font-display: swap;
 }
 
@@ -28,8 +23,9 @@
   --shadow: 0 1px 2px rgba(60, 44, 20, 0.05), 0 6px 20px rgba(60, 44, 20, 0.06);
   --sheen: rgba(20, 18, 15, 0.06);
 
-  --serif: "Exposure", "Iowan Old Style", Georgia, serif;
-  --sans: "Inter", -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --sans: "Graphite Sans", -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --serif: var(--sans);
+  --track-auto:clamp(0em, (15px - 1em) * 1000, 0.01em);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
@@ -53,6 +49,8 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after, ::placeholder { letter-spacing: var(--track-auto); }
+html { font-synthesis: none; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -61,7 +59,6 @@ body {
   font-family: var(--sans);
   font-size: 15px;
   line-height: 1.5;
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
 }
@@ -81,7 +78,6 @@ h1 {
   font-weight: 400;
   font-size: clamp(44px, 9vw, 64px);
   line-height: 1;
-  letter-spacing: -0.02em;
   margin: 0;
 }
 .updated { margin: var(--s-2) 0 var(--s-5); color: var(--muted); font-size: 13px; }
@@ -122,11 +118,11 @@ h1 {
 h2 { margin: 0; font-size: 16px; font-weight: 600; text-wrap: balance; }
 
 .hero { padding: var(--s-5) var(--s-4); }
-.hero-value { margin: var(--s-1) 0 0; font-size: clamp(56px, 16vw, 88px); font-weight: 500; line-height: 1; letter-spacing: -0.03em; }
+.hero-value { margin: var(--s-1) 0 0; font-size: clamp(56px, 16vw, 88px); font-weight: 500; line-height: 1; }
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
 .tile { display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-3); }
-.value { margin: 0; font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.01em; }
+.value { margin: 0; font-size: 28px; font-weight: 500; line-height: 1.1; }
 @media (min-width: 640px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
 
 /* ---------- charts ---------- */

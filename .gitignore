@@ -11,3 +11,23 @@ fonts/source/
 # The key the local stats page uses. Never committed, never deployed.
 admin/key.local.js
 .dev.vars
+
+# secrets and build output (mac-sync 2026-12-03)
+.env
+.env.*
+!.env.example
+.dev.vars
+!.dev.vars.example
+*.pem
+*.key
+*.p8
+*.p12
+*.mobileprovision
+node_modules/
+dist/
+build/
+.wrangler/
+.netlify/
+.claude/worktrees/
+.DS_Store
+*.log

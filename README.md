@@ -120,11 +120,11 @@ come from one script, so none of them is ever edited by hand:
 zsh scripts/make-images.sh
 ```
 
-Inter is built from its open-licence source by
-`scripts/make-fonts.py`: small static files for the app, woff2 for the page. Exposure (205TF)
-is a licensed face and is copied in as it is: `fonts/ExposureTrial-30.otf` for the app,
-`site/fonts/exposure-30.otf` for the page. The file here is the trial; the licence is bought
-before a release ships it.
+Every word in the app, on the page and on the stats page is set in Graphite Sans Medium,
+hdw's own font: `fonts/GraphiteSans-Medium.otf` for the app,
+`site/fonts/GraphiteSans-Medium.woff2` for the page. The pictures keep the big "Duck"
+wordmark in Exposure (`fonts/ExposureTrial-30.otf`, a trial licence). The Inter files and
+`scripts/make-fonts.py` are no longer used.
 
 ## The landing page
 
@@ -166,7 +166,7 @@ site picks up a new key on its next deploy.
 | `src/ui/` | The mark artwork and the preferences window |
 | `scripts/` | Build script, test script, icon generator and image generator |
 | `icons/` | The duck in `duck.svg`, and the app icon made from it |
-| `fonts/` | Exposure and Inter, the two faces the app ships. Inter is generated, Exposure is licensed |
+| `fonts/` | Graphite Sans, the face the app ships. Exposure draws the wordmark in the pictures. Inter is no longer used |
 | `site/` | The landing page, the update feed and the stats API, deployed as they are |
 | `admin/` | The local stats page. Never deployed |
 | `tests/` | Checks for the settings, the mark and the release notes |
