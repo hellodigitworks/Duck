@@ -59,10 +59,10 @@ cp icons/AppIcon-dark.png "$APP/Contents/Resources/AppIcon-dark.png"
 # What changed, so the window can show it without a network call.
 cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"
 
-# The two faces the window uses, Exposure and Inter. macOS registers everything in Resources/Fonts on its own
+# The one face the window uses, Graphite Sans Medium. macOS registers everything in Resources/Fonts on its own
 # (ATSApplicationFontsPath below), so there is no font code in the app at all.
 mkdir -p "$APP/Contents/Resources/Fonts"
-cp fonts/ExposureTrial-30.otf fonts/Inter-*.ttf fonts/OFL-Inter.txt "$APP/Contents/Resources/Fonts/"
+cp fonts/GraphiteSans-Medium.otf "$APP/Contents/Resources/Fonts/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

@@ -1,18 +1,11 @@
 /* Duck — one screen.
-   Cream paper, ink text, one orange. Exposure for the headline, Inter for the button.
+   Cream paper, ink text, one orange. Graphite Sans Medium throughout.
    Everything else is space. */
 
 @font-face {
-  font-family: "Exposure";
-  src: url("../fonts/exposure-30.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Inter";
-  src: url("../fonts/inter.woff2") format("woff2");
-  font-weight: 400 700;
+  font-family: "Graphite Sans";
+  src: url("../fonts/GraphiteSans-Medium.woff2") format("woff2");
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
@@ -25,13 +18,16 @@
   --line: #e6dfd3;
   --edge: #cfc6b8;
   --orange: #ff2e00;
-  --serif: "Exposure", "Iowan Old Style", "Palatino", Georgia, serif;
-  --sans: "Inter", -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: "Graphite Sans", -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --serif: var(--sans);
+  /* +0.01em under 15px, none from 15px, worked out on each element */
+  --track-auto:clamp(0em, (15px - 1em) * 1000, 0.01em);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after, ::placeholder { letter-spacing: var(--track-auto); }
+html { font-synthesis: none; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -71,10 +67,8 @@ body::before {
 h1 {
   font-family: var(--serif);
   font-weight: 400;
-  font-optical-sizing: auto;
   font-size: clamp(56px, 10vw, 120px);
   line-height: 0.96;
-  letter-spacing: -0.025em;
   margin: 0;
 }
 
@@ -105,7 +99,7 @@ h1 {
 .hides { animation: duck 6s var(--ease) infinite; }
 .mark { color: var(--orange); display: inline-flex; animation: turn 6s var(--ease) infinite; }
 .mark svg { stroke-width: 2.4; }
-.clock { font-size: 15px; font-variant-numeric: tabular-nums; margin-left: 4px; }
+.clock { font-size: 15px; margin-left: 4px; }
 
 /* Showing for the first half, a quick slide out, hidden for a while, then a quick slide back. */
 @keyframes duck {

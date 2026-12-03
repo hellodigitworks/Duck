@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import DuckCore
 
-/// The look: cream paper, ink text. Exposure for the name, Inter for the rest. Rows a
+/// The look: cream paper, ink text, Graphite Sans Medium for every word. Rows a
 /// hairline apart, chips with soft corners, a spring on everything that moves.
 enum Ink {
     static let paper = Color(red: 0.957, green: 0.937, blue: 0.902)
@@ -25,11 +25,18 @@ enum Ink {
     }
 }
 
-/// The two faces. Both ship inside the app; if one is missing the system font steps in.
+/// The one face, Graphite Sans Medium. It ships inside the app; if it is missing the
+/// system font steps in. Letters sit 0.01em apart under 15 points, and as drawn from 15.
 enum Type {
-    static func serif(_ size: CGFloat) -> Font { .custom("ExposureTrial--30", size: size) }
-    static func sans(_ size: CGFloat) -> Font { .custom("Inter-Regular", size: size) }
-    static func medium(_ size: CGFloat) -> Font { .custom("Inter-Medium", size: size) }
+    static func text(_ size: CGFloat) -> Font { .custom("GraphiteSans-Medium", size: size) }
+    static func gap(_ size: CGFloat) -> CGFloat { size < 15 ? size * 0.01 : 0 }
+}
+
+extension View {
+    /// The face and its letter gap together, so neither is ever set without the other.
+    func brand(_ size: CGFloat) -> some View {
+        font(Type.text(size)).tracking(Type.gap(size))
+    }
 }
 
 struct PreferencesView: View {
@@ -51,6 +58,7 @@ struct PreferencesView: View {
             }
         }
         .frame(minWidth: 360, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity, alignment: .top)
+        .brand(13)
         .background(Ink.paper)
         .onAppear { login.refresh() }
     }
@@ -110,7 +118,7 @@ struct PreferencesView: View {
                         .frame(width: 24, height: 22)
                 }
                 Link("Duck", destination: URL(string: "https://duck.hellodigitworks.com")!)
-                    .font(Type.serif(17))
+                    .brand(17)
                     .foregroundStyle(Ink.text)
                     .underline(true, color: Ink.edge)
                     .focusable(false)
@@ -118,14 +126,13 @@ struct PreferencesView: View {
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
                     .buttonStyle(.plain)
-                    .font(Type.medium(12.5))
+                    .brand(12.5)
                     .foregroundStyle(Ink.text)
                     .focusable(false)
             }
             .padding(.horizontal, 22)
             .padding(.vertical, 13)
         }
-        .font(Type.sans(13))
         .foregroundStyle(Ink.text)
         .tint(Ink.text)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -176,7 +183,7 @@ struct PreferencesView: View {
     private var checkNow: some View {
         Button("Check now") { updates.checkNow() }
             .buttonStyle(.plain)
-            .font(Type.sans(12))
+            .brand(12)
             .foregroundStyle(Ink.muted)
             .underline(true, color: Ink.edge)
             .focusable(false)
@@ -202,7 +209,7 @@ struct PreferencesView: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(Type.sans(12))
+            .brand(12)
             .foregroundStyle(Ink.muted)
             .padding(.bottom, 10)
             .fixedSize(horizontal: false, vertical: true)
@@ -295,8 +302,7 @@ struct Chip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(Type.medium(12))
-                .monospacedDigit()
+                .brand(12)
                 .foregroundStyle(selected ? Ink.paper : Ink.text)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 7)
@@ -323,8 +329,7 @@ struct VersionButton: View {
     var body: some View {
         Button(action: action) {
             Text(version)
-                .font(Type.sans(12))
-                .monospacedDigit()
+                .brand(12)
                 .foregroundStyle(hover.on ? Ink.text : Ink.muted)
                 .underline(hover.on, color: Ink.edge)
                 // A label this small still has to be as easy to hit as anything else.
@@ -354,7 +359,7 @@ struct Outline: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(Type.medium(13))
+                .brand(13)
                 .foregroundStyle(configuration.isPressed ? Ink.paper : Ink.text)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)

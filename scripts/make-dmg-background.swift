@@ -24,10 +24,10 @@ let duckX: CGFloat = 180
 let appsX: CGFloat = 460
 let iconY: CGFloat = 180
 
-let inter: NSFont = {
-    let url = root.appendingPathComponent("fonts/Inter-Regular.ttf")
+let face: NSFont = {
+    let url = root.appendingPathComponent("fonts/GraphiteSans-Medium.otf")
     CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-    return NSFont(name: "Inter-Regular", size: 13) ?? .systemFont(ofSize: 13)
+    return NSFont(name: "GraphiteSans-Medium", size: 13) ?? .systemFont(ofSize: 13)
 }()
 
 func draw(scale: CGFloat, to name: String) {
@@ -63,7 +63,7 @@ func draw(scale: CGFloat, to name: String) {
     let style = NSMutableParagraphStyle()
     style.alignment = .center
     let line = NSAttributedString(string: "Drag Duck into Applications, then open it from there.", attributes: [
-        .font: inter, .foregroundColor: muted, .paragraphStyle: style,
+        .font: face, .foregroundColor: muted, .paragraphStyle: style, .kern: 0.13,
     ])
     line.draw(in: NSRect(x: 0, y: 58, width: width, height: 20))
 
