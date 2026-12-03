@@ -1,10 +1,10 @@
 // Duck's service worker. Keeps the page and its files so it opens with no signal.
 // Bump CACHE whenever any file below changes, or people keep seeing the old page.
-const CACHE = 'duck-v9';
+const CACHE = 'duck-v10';
 const FILES = [
   '/',
   '/index.html',
-  '/css/duck.css?v=5',
+  '/css/duck.css?v=6',
   '/fonts/GraphiteSans-Medium.woff2',
   '/images/favicon.svg?v=4',
   '/images/icon-192.png?v=3',
