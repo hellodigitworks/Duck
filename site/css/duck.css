@@ -124,10 +124,12 @@ h1 {
   border: 1px solid var(--ink);
   border-radius: 999px;
   background: transparent;
-  transition: background 0.2s, color 0.2s;
+  transition: background 0.2s, color 0.2s, scale 0.12s var(--ease);
 }
 .button:hover, .button:focus-visible { background: var(--ink); color: var(--paper); outline: none; }
-.button:active { opacity: 0.85; }
+/* Sinks to 0.97 while held, like every button in the kit. It uses scale rather than transform
+   because the arrival animation holds transform at none once it has run. */
+.button:active { scale: var(--press, 0.97); }
 
 /* What it needs, right under the button. Closer to it than the page's gap, so the two read as one. */
 .needs {
