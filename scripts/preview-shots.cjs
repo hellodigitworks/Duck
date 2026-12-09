@@ -35,6 +35,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     });
     const page = await ctx.newPage();
     let status = 0;
+    let lastError = '';
     for (let attempt = 1; attempt <= 18; attempt++) {
       try {
         const res = await page.goto(url, { waitUntil: 'load', timeout: 30000 });
@@ -42,11 +43,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         if (status && status < 400) break;
       } catch (e) {
         status = 0;
+        lastError = String(e.message || e).split('\n')[0];
       }
       await sleep(10000);
     }
     if (!status || status >= 400) {
-      console.error(`${s.name}: ${url} never answered (last status ${status})`);
+      console.error(`${s.name}: ${url} never answered (last status ${status}${lastError ? ', ' + lastError : ''}). If it says ERR_TUNNEL_CONNECTION_FAILED or ERR_PROXY, the session's network blocks pages.dev: tell Swayam.`);
       failed = true;
     } else {
       await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
