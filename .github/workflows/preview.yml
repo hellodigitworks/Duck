@@ -1,6 +1,7 @@
 # Branch preview for the Cloudflare Pages project "tuck".
 # Runs only on pull requests, never on main, and always deploys with --branch set to the PR branch,
 # so it can only ever make a preview. Production is never touched and no domain is changed.
+# Page only: no server functions, so a preview cannot reach the live stats database.
 # Needs one repository secret: CLOUDFLARE_API_TOKEN (Cloudflare Pages edit only).
 name: Branch preview
 on:
@@ -21,12 +22,19 @@ jobs:
           T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -z "$T" ]; then echo "CLOUDFLARE_API_TOKEN is not set, no preview."; exit 1; fi
+      - name: Stage the public files only
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/preview/site"
+          mkdir -p "$OUT"
+          cp -R site/. "$OUT/"
       - name: Deploy preview
         id: deploy
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: 2f48fc386392f8b0b4418e3f968c5e43
+          workingDirectory: ${{ runner.temp }}/preview
           command: pages deploy site --project-name tuck --branch ${{ github.head_ref }} --commit-dirty=true
       - name: Comment the link
         env:
