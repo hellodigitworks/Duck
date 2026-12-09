@@ -31,3 +31,6 @@ build/
 .claude/worktrees/
 .DS_Store
 *.log
+
+# Preview screenshots a session takes, never committed
+shots/
