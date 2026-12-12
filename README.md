@@ -17,8 +17,8 @@ looks in Preferences if the plus is not yours: chevron, dot, line, corner.
 ![A crowded menu bar, then the same bar with Duck](docs/images/menubar.png)
 
 macOS lays out menu bar icons from the right, and an icon that does not fit drops off the
-left end. Duck keeps a few empty items just left of its mark and widens them until the bar
-is full, which takes every icon past them out of view. Narrow them again and the icons come
+left end. The line is an item too: it drops its picture and widens, with a few empty items
+beside it, until the bar is full, which takes every icon left of it out of view. Narrow them again and the icons come
 straight back.
 
 Three details, all measured on macOS 27:
@@ -51,9 +51,10 @@ untested.
 
 Duck's mark appears in the menu bar, and the first time its window comes with it.
 
-- While the icons are showing, a thin line stands at the far left of them. Everything
-  between that line and the mark is what hides. Hide the icons and the line goes with them.
-- Hold ⌘ and drag any icon into that stretch. It now hides with the rest.
+- While the icons are showing, a thin line stands just left of the mark. Every icon left of
+  that line hides. Every icon between the line and the mark, or right of the mark, stays.
+- Hold ⌘ and drag an icon across the line to choose: left of it hides, right of it stays.
+  Duck never moves it back.
 - Click the mark to hide or show them. `+` means hidden, `✕` means showing.
 - The very first time nothing hides until you click ✕. After that Duck starts hidden.
 - They hide again on their own after 10 seconds. Change or switch that off in Preferences.

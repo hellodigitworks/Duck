@@ -3,14 +3,15 @@
 Every release of Duck, newest first.
 
 ## [Unreleased]
+### Changed
+- The line now stands just left of Duck's mark. Every icon left of the line hides, every icon between the line and the mark stays. Hold ⌘ and drag an icon across the line to choose, and it stays where you put it.
+- Duck waits while you are using the menu bar. With a menu or panel open from any icon, the icons stay out until you close it, then hide two seconds later.
 ### Fixed
-- Showing your icons no longer moves Duck's mark. Icons on its right no longer slide over to the hiding side when you open it.
+- Duck no longer moves its mark or your icons around on its own. Icons you drag out stay out, icons you drag in stay in.
+- Showing and hiding no longer swap icons between the two sides.
 - Plugging a monitor in or taking it out keeps hidden icons hidden. Before, every icon came back out for a few seconds and slid away again.
 - A second screen of a different size no longer lets icons show through when you click over to it.
-- Hiding fills the whole bar every time, so no icon is left half visible after the clock or another icon changes width.
 - A click on the mark while the menu bar is still settling is kept, not dropped.
-### Changed
-- Duck waits while you are using the menu bar. With a menu or panel open from any icon, the icons stay out until you close it, then hide two seconds later.
 
 ## [1.1.2] - 2026-10-04
 ### Fixed
