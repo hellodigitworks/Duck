@@ -727,6 +727,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     /// Hide if showing, show if hidden.
     func toggle() {
+        inUseWait?.cancel()
+        inUseWait = nil
         if isCollapsed { expand() } else { collapse() }
     }
 
@@ -817,6 +819,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// positions instead of leaving Duck permanently open.
     private func hideAfterMenuBarSettles(attempt: Int) {
         guard preferences.autoHide, !isCollapsed else { return }
+        if barIsInUse() {
+            waitUntilBarIsFree(freeSince: nil)
+            return
+        }
         guard !reseating, !barSettling, !confirmingBreak, assignRoles(), blockIsWhole else {
             guard AutoHideSchedule.shouldRetry(after: attempt) else {
                 Log.note("Auto-hide gave up after \(attempt) retries: the menu bar stayed unsettled. \(layoutDescription())")
@@ -829,6 +835,58 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             return
         }
         collapse()
+    }
+
+    /// The poll that holds auto-hide while a menu or panel is open. Any click on the mark
+    /// cancels it, so the person's own choice always wins.
+    private var inUseWait: DispatchWorkItem?
+
+    /// Holds auto-hide while someone has a menu or a panel open from the bar, and hides
+    /// `BarInUse.graceAfterClose` seconds after the last one closes.
+    private func waitUntilBarIsFree(freeSince: Date?) {
+        inUseWait?.cancel()
+        guard preferences.autoHide, !isCollapsed else { return }
+        var since = freeSince
+        if barIsInUse() {
+            if since != nil || inUseWait == nil { Log.note("Auto-hide held: a menu or panel is open from the bar.") }
+            since = nil
+        } else if since == nil {
+            since = Date()
+        }
+        if let since, Date().timeIntervalSince(since) >= BarInUse.graceAfterClose {
+            inUseWait = nil
+            Log.note("Menu or panel closed. Hiding.")
+            hideAfterMenuBarSettles(attempt: 0)
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in self?.waitUntilBarIsFree(freeSince: since) }
+        inUseWait = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + BarInUse.pollInterval, execute: work)
+    }
+
+    /// Reads the window list for an open menu, or a panel hanging from the bar, that
+    /// belongs to any app but Duck.
+    private func barIsInUse() -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return false }
+        let windows: [BarInUse.Window] = list.compactMap { info in
+            guard let layer = info[kCGWindowLayer as String] as? Int,
+                  let pid = info[kCGWindowOwnerPID as String] as? Int32,
+                  let raw = info[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: raw)
+            else { return nil }
+            return BarInUse.Window(
+                layer: layer, ownerPID: pid,
+                owner: info[kCGWindowOwnerName as String] as? String ?? "",
+                bounds: bounds, alpha: info[kCGWindowAlpha as String] as? Double ?? 1)
+        }
+        // Window-list y runs down from the top of the first screen.
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        let bottoms = NSScreen.screens.map { screen -> CGFloat in
+            let bar = max(screen.frame.maxY - screen.visibleFrame.maxY, NSStatusBar.system.thickness)
+            return top - screen.frame.maxY + bar
+        }
+        return BarInUse.isInUse(windows, ownPID: ProcessInfo.processInfo.processIdentifier, barBottoms: bottoms)
     }
 
     // MARK: - Positions

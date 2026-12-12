@@ -1,5 +1,6 @@
 // Checks for the settings and update logic. Run: zsh scripts/test.sh
 import Foundation
+import CoreGraphics
 import DuckCore
 
 var passed = 0
@@ -132,6 +133,25 @@ do {
     check(show("1.5.1", "1.5.0", true), "the next version is shown again")
     check(show("1.4.2", "1.5.0", true), "a version that moved at all counts, even backwards")
     check(show("", "1.5.0", true) == false, "a build with no version number shows nothing")
+}
+
+// MARK: Menu bar in use
+
+do {
+    let bar: [CGFloat] = [38]
+    func win(_ layer: Int, _ y: CGFloat, pid: Int32 = 500, owner: String = "Some App", w: CGFloat = 220, h: CGFloat = 160) -> BarInUse.Window {
+        BarInUse.Window(layer: layer, ownerPID: pid, owner: owner, bounds: CGRect(x: 900, y: y, width: w, height: h), alpha: 1)
+    }
+    check(!BarInUse.isInUse([], ownPID: 1, barBottoms: bar), "nothing open is not in use")
+    check(BarInUse.isInUse([win(101, 38)], ownPID: 1, barBottoms: bar), "an open menu holds auto-hide")
+    check(BarInUse.isInUse([win(25, 40)], ownPID: 1, barBottoms: bar), "a panel hanging from the bar holds auto-hide")
+    check(BarInUse.isInUse([win(25, 82)], ownPID: 1, barBottoms: bar), "a popover with its arrow gap holds auto-hide")
+    check(!BarInUse.isInUse([win(25, 600)], ownPID: 1, barBottoms: bar), "a floating window away from the bar does not")
+    check(!BarInUse.isInUse([win(25, 0, h: 38)], ownPID: 1, barBottoms: bar), "an overlay sitting on the bar itself does not")
+    check(!BarInUse.isInUse([win(101, 38, pid: 1)], ownPID: 1, barBottoms: bar), "Duck's own menu does not")
+    check(!BarInUse.isInUse([win(24, 0, owner: "Window Server", w: 1710, h: 38)], ownPID: 1, barBottoms: bar), "the menu bar itself does not")
+    check(!BarInUse.isInUse([win(1000, 0, w: 1, h: 1)], ownPID: 1, barBottoms: bar), "a one-point helper window does not")
+    check(!BarInUse.isInUse([win(1000, 795, w: 120, h: 72)], ownPID: 1, barBottoms: bar), "an overlay at the bottom of the screen does not")
 }
 
 if failed == 0 {

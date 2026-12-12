@@ -9,6 +9,8 @@ Every release of Duck, newest first.
 - A second screen of a different size no longer lets icons show through when you click over to it.
 - Hiding fills the whole bar every time, so no icon is left half visible after the clock or another icon changes width.
 - A click on the mark while the menu bar is still settling is kept, not dropped.
+### Changed
+- Duck waits while you are using the menu bar. With a menu or panel open from any icon, the icons stay out until you close it, then hide two seconds later.
 
 ## [1.1.2] - 2026-10-04
 ### Fixed
