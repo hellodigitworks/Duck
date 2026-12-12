@@ -3,6 +3,12 @@
 Every release of Duck, newest first.
 
 ## [Unreleased]
+### Fixed
+- Showing your icons no longer moves Duck's mark. Icons on its right no longer slide over to the hiding side when you open it.
+- Plugging a monitor in or taking it out keeps hidden icons hidden. Before, every icon came back out for a few seconds and slid away again.
+- A second screen of a different size no longer lets icons show through when you click over to it.
+- Hiding fills the whole bar every time, so no icon is left half visible after the clock or another icon changes width.
+- A click on the mark while the menu bar is still settling is kept, not dropped.
 
 ## [1.1.2] - 2026-10-04
 ### Fixed

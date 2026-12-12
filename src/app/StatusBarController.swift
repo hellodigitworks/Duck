@@ -23,10 +23,12 @@ import DuckCore
 /// - **One item can only take about half the screen.** Past that macOS ignores it, so the
 ///   width is shared across several items rather than piled onto one.
 /// - **An empty status item is 16pt wide, not nothing.** A width constraint on its content
-///   view holds it open. Dropping that constraint and setting the window's size by hand
-///   takes it down to a single point, which is why Duck leaves no gap in the bar. The trick
-///   comes from Ice, and Ice's own note is that a future macOS could take it away: if the
-///   constraint is not found, the items simply rest at 16pt as they used to.
+///   view holds it open at 16pt past its length. Setting that constraint to zero takes it
+///   down to nothing, which is why Duck leaves no gap in the bar. Up to 1.1.2 the
+///   constraint was dropped and the window sized by hand, Ice's trick, but a window sized
+///   by hand stops following the bar: after a sleep or a reflow it reported a place it had
+///   left, and Duck took that for a broken bar and moved the mark. If the constraint is
+///   not found, the items simply rest at 16pt.
 ///
 /// One thing this cannot do: a spacer only pushes what is on its left. macOS hands out
 /// menu bar slots and remembers them, so another app's icon can end up sitting between
@@ -69,9 +71,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// used to move the mark after every sleep and every monitor.
     private var barSettling = false
     private var settleWork: DispatchWorkItem?
-    /// Whether the icons were hidden when the settling began, so they hide again after.
-    private var settleWantsHide = false
-    private static let settleDelay = 3.0
+    private static let settleDelay = 1.5
     private var autoHideTimer: Timer?
     private var rolesRefresh: DispatchWorkItem?
     private var rampToken = 0
@@ -135,6 +135,20 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             self, selector: #selector(someWindowMoved(_:)),
             name: NSWindow.didMoveNotification, object: nil)
 
+        // Stress testing only, never on in normal use: lets a script knock the spacers'
+        // windows out of place the way a sleep or a reflow does, to prove Duck recovers.
+        if ProcessInfo.processInfo.environment["DUCK_STRESS"] == "1" {
+            DistributedNotificationCenter.default().addObserver(
+                self, selector: #selector(stressStale),
+                name: Notification.Name("com.hdw.duck.stress.stale"), object: nil)
+            DistributedNotificationCenter.default().addObserver(
+                self, selector: #selector(screenParametersChanged),
+                name: Notification.Name("com.hdw.duck.stress.screens"), object: nil)
+            DistributedNotificationCenter.default().addObserver(
+                self, selector: #selector(macWoke),
+                name: Notification.Name("com.hdw.duck.stress.wake"), object: nil)
+        }
+
         // The buttons need a layout pass before their positions can be trusted. Once the
         // bar is ready, honour the chosen auto-hide delay instead of hiding immediately.
         prepareAfterLaunch(attempt: 0)
@@ -170,22 +184,38 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
     }
 
-    /// True when the five sit as one unbroken run with the mark on the right. That is the
-    /// whole basis of hiding: a widened item only pushes what is on its left, so anything
-    /// wedged between the last spacer and the mark can never be moved off the bar.
+    /// True when the mark is Duck's rightmost item and a spacer sits right beside it.
+    ///
+    /// That is all hiding needs. The spacer nearest the mark is widened first and pushes
+    /// everything on its left, other spacers and any icon between them included, so only
+    /// an icon wedged between the mark and that spacer can never be moved off the bar.
+    /// Asking for all five in one unbroken run, as 1.1.2 did, called the bar broken over
+    /// gaps that hid nothing, and every one of those re-seated the mark somewhere new.
     private var blockIsWhole: Bool {
-        var frames: [CGRect] = []
-        for item in items {
-            guard let frame = item.button?.window?.frame, frame.origin.x > 0 else { return false }
-            frames.append(frame)
+        guard let markFrame = mark.button?.window?.frame, markFrame.origin.x > 0 else { return false }
+        let others = spacers
+            .compactMap { $0.button?.window?.frame }
+            .filter { $0.origin.x > 0 }
+        // Spacers are zero wide, so the one beside the mark shares its left edge.
+        guard !others.isEmpty, others.allSatisfy({ $0.maxX <= markFrame.minX + 0.5 }) else { return false }
+        let nearest = others.map(\.maxX).max() ?? 0
+        return markFrame.minX - nearest <= 2
+    }
+
+    /// Puts every narrow spacer back to zero width, the way `shrink` leaves it, and has the
+    /// bar lay them out again so their windows report where they are now. macOS can put
+    /// the constraint back to 16pt when the bar is rebuilt after a screen change or a wake,
+    /// and a window can miss a move while the bar is busy. Half a point for one turn of the
+    /// run loop is enough to make macOS place them again, and too little to see.
+    private func resyncSpacers(nudge: CGFloat = 0.5) {
+        let narrow = spacers.filter { $0.length <= 1 }
+        for spacer in narrow { shrink(spacer) }
+        let holders = narrow.compactMap { widthHolders[ObjectIdentifier($0)] }
+        guard !holders.isEmpty else { return }
+        for holder in holders { holder.constant = nudge }
+        DispatchQueue.main.async {
+            for holder in holders where holder.constant == nudge { holder.constant = 0 }
         }
-        let sorted = frames.sorted { $0.origin.x > $1.origin.x }
-        guard let markFrame = mark.button?.window?.frame, markFrame.origin.x == sorted[0].origin.x
-        else { return false }
-        for (right, left) in zip(sorted, sorted.dropFirst()) where right.origin.x - left.maxX > 2 {
-            return false
-        }
-        return true
     }
 
     /// Where the mark sits now, or nil while the bar has not laid it out yet.
@@ -200,7 +230,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// items can be missing for seconds, and starting over then threw away the place the
     /// person had chosen. Only `giveUpWaiting` falls back to a seat known to draw.
     private func reseatIfBroken(giveUpWaiting: Bool = false) {
-        guard !isCollapsed, !reseating, !barSettling, !blockIsWhole else { return }
+        guard !isCollapsed, !reseating, !barSettling, !confirmingBreak, !blockIsWhole else { return }
         guard markX != nil else {
             guard giveUpWaiting else { return }
             preferences.seat = Seating.fallback
@@ -208,9 +238,42 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             reseat()
             return
         }
-        Log.note("Block broken, seating again: \(layoutDescription())")
-        reseat()
+        // Seating again moves the mark, and with it which icons hide, so it is only ever
+        // done on a reading that holds up. Most broken readings are stale windows.
+        confirmingBreak = true
+        Log.note("Block looks broken, checking again: \(layoutDescription())")
+        resyncSpacers()
+        confirmBreak(pass: 1)
     }
+
+    /// Reads the bar again after each resync. Two passes, because one does not always
+    /// reach every window; only a bar still broken after both is seated again.
+    private func confirmBreak(pass: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self else { return }
+            guard !self.isCollapsed, !self.reseating, !self.barSettling else {
+                self.confirmingBreak = false
+                return
+            }
+            self.assignRoles(confirmed: true)
+            if self.blockIsWhole {
+                self.confirmingBreak = false
+                Log.note("Block was whole, the reading was stale: \(self.layoutDescription())")
+                return
+            }
+            if pass < 2 {
+                self.resyncSpacers(nudge: 1)
+                self.confirmBreak(pass: pass + 1)
+                return
+            }
+            self.confirmingBreak = false
+            Log.note("Block broken, seating again: \(self.layoutDescription())")
+            self.reseat()
+        }
+    }
+
+    /// True while a broken-looking bar is being read again before anything is moved.
+    private var confirmingBreak = false
 
     /// Seats being tried, in order, until the five come back as one run.
     private var seatQueue: [Double] = []
@@ -287,9 +350,27 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     /// The most one item may ask for. Past about half the screen macOS stops making room
     /// for it, so a width that big hides nothing at all.
+    ///
+    /// Measured against the narrowest screen attached. The bar moves to whichever screen
+    /// is active, and a width that is fine on the wide one is ignored on the narrow one,
+    /// which is icons coming back out the moment the other screen is clicked.
     private var widthCeiling: CGFloat {
-        let bar = NSScreen.main?.frame.width ?? NSScreen.screens.map(\.frame.width).max() ?? 1440
+        let bar = NSScreen.screens.map(\.frame.width).min() ?? 1440
         return max(200, floor(bar / 2) - 32)
+    }
+
+    /// The width every bar this Mac can show is fully hidden at: the widest screen, plus
+    /// room to clear the ‹‹ arrows macOS draws when items no longer fit. Worked out, never
+    /// read back from the bar: a widened spacer's window keeps reporting its old place.
+    private var hideTarget: CGFloat {
+        let widest = NSScreen.screens.map(\.frame.width).max() ?? 1440
+        return min(widest + 200, widthCeiling * CGFloat(max(1, spacers.count)))
+    }
+
+    /// The screens as one key, so a width learned on one setup is not used on another.
+    private var barKey: Double {
+        Double(NSScreen.screens.map(\.frame.width).max() ?? 0)
+            + Double(NSScreen.screens.map(\.frame.width).min() ?? 0) / 10_000
     }
 
     /// macOS 27 caps one item at about half the screen, so the width is shared across a
@@ -303,12 +384,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// What the one spacer asks for before macOS 27. Ice's number.
     private static let pushLength: CGFloat = 10_000
 
-    /// Enough items to fill the widest bar this Mac can show, plus one to spare.
+    /// Enough items to fill the widest bar this Mac can show at the narrowest screen's
+    /// ceiling, plus one to spare.
     private static func spacerCount(for screens: [NSScreen]) -> Int {
         guard sharesWidth else { return 1 }
         let widest = screens.map(\.frame.width).max() ?? 1440
-        let ceiling = max(200, floor(widest / 2) - 32)
-        return max(2, Int((widest / ceiling).rounded(.up)) + 1)
+        let narrowest = screens.map(\.frame.width).min() ?? 1440
+        let ceiling = max(200, floor(narrowest / 2) - 32)
+        return max(4, Int(((widest + 200) / ceiling).rounded(.up)) + 1)
     }
 
     /// The constraint that keeps a status item from reaching zero width.
@@ -322,16 +405,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         return constraints.first { $0.secondItem === button.superview }
     }
 
-    /// Takes an item down to a single point, so it leaves no gap between the icons.
+    /// Takes an item down to nothing, so it leaves no gap between the icons, while macOS
+    /// keeps laying it out and its window keeps telling the truth about where it is.
     private func shrink(_ item: NSStatusItem) {
-        item.length = 0
+        // Length first: setting it puts the constraint back to 16pt.
+        if item.length != 0 { item.length = 0 }
         guard let holder = widthHolders[ObjectIdentifier(item)] else { return }
-        holder.isActive = false
-        if let window = item.button?.window {
-            var size = window.frame.size
-            size.width = 1
-            window.setContentSize(size)
-        }
+        holder.isActive = true
+        if holder.constant != 0 { holder.constant = 0 }
     }
 
     private func widen(_ item: NSStatusItem, to width: CGFloat) {
@@ -343,23 +424,47 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     /// The rightmost of Duck's items is the mark; the rest push. macOS and the user both
     /// move these around, so the roles are read back from where they actually are.
+    ///
+    /// Moving the mark's picture to another item is visible, so a reading that would do it
+    /// is taken again after the spacers are resynced. Only a second reading that agrees
+    /// moves anything. Returns false while that second reading is pending.
     @discardableResult
-    private func assignRoles() -> Bool {
+    private func assignRoles(confirmed: Bool = false) -> Bool {
         guard !isCollapsed else { return false }
         var positioned: [(item: NSStatusItem, x: CGFloat)] = []
         for item in items {
-            guard let x = originX(of: item) else { return false }
+            // A spacer pushed off a crowded bar has no place. It is still a spacer.
+            guard let x = rightEdge(of: item) else {
+                if item === mark { return false }
+                continue
+            }
             positioned.append((item, x))
         }
-        let sorted = positioned.sorted { $0.x > $1.x }.map(\.item)
-        guard let newMark = sorted.first else { return false }
-        let newSpacers = Array(sorted.dropFirst())
+        // By right edge, since the spacers are zero wide and share the mark's left edge.
+        // A tie keeps the mark it has: only a real move hands the picture to another item.
+        let placed = positioned.sorted { a, b in
+            if abs(a.x - b.x) > 0.5 { return a.x > b.x }
+            return a.item === mark && b.item !== mark
+        }.map(\.item)
+        guard let newMark = placed.first, placed.count > 1 else { return false }
+        let unplaced = items.filter { item in !placed.contains { $0 === item } }
+        let newSpacers = Array(placed.dropFirst()) + unplaced
 
-        if newMark !== mark || !newSpacers.elementsEqual(spacers, by: ===) {
+        if newMark !== mark {
+            guard confirmed else {
+                resyncSpacers()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                    self?.assignRoles(confirmed: true)
+                }
+                return false
+            }
             mark = newMark
             spacers = newSpacers
             configureRoles()
             Log.note("Roles reassigned by position: \(layoutDescription())")
+        } else if !newSpacers.elementsEqual(spacers, by: ===) {
+            // Only the order the spacers fill in. Nothing on screen changes.
+            spacers = newSpacers
         }
         measureStranded(mark: newMark, spacers: newSpacers)
         return true
@@ -438,12 +543,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         rampToken += 1
         if isCollapsed {
             if Self.sharesWidth {
-                grow(spacers, token: rampToken, total: startingWidth)
+                // Already pushing, as after a screen change: carry on from there.
+                grow(token: rampToken, from: max(startingWidth, pushedTotal))
             } else {
                 push(spacers)
             }
         } else {
-            for spacer in spacers { shrink(spacer) }
+            for spacer in spacers where spacer.length > 1 { shrink(spacer) }
+            // The ones that sat narrow all through the hide never moved with the bar.
+            resyncSpacers()
         }
         snapshotSoon()
     }
@@ -469,68 +577,61 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     // MARK: - Hiding
 
-    /// Widens the spacers a step at a time until the bar is full.
+    /// Widens the spacers a step at a time up to `hideTarget`.
     ///
-    /// The step where the far edge stops moving is the step where the bar is full, and a
-    /// little past that clears the ‹‹ overflow arrows macOS shows when items no longer fit.
-    private func grow(_ items: [NSStatusItem], token: Int, total: CGFloat, lastEdge: CGFloat = .greatestFiniteMagnitude) {
-        guard !items.isEmpty, rampToken == token else { return }
-        share(total, across: items)
-
+    /// Steps, because one big jump makes macOS shuffle the icons sideways instead of
+    /// dropping them. The target is worked out rather than found by watching the far edge
+    /// stop moving: a widened spacer's window keeps its old origin, so the edge read as
+    /// still after one step and the hide stopped short of what the bar needed.
+    private func grow(token: Int, from total: CGFloat) {
+        guard rampToken == token, isCollapsed else { return }
+        let target = hideTarget
+        let now = min(max(total, Self.rampStep), target)
+        share(now, across: spacers)
+        guard now < target else {
+            remember(target)
+            Log.note("Hidden with \(Int(now))pt (ceiling \(Int(widthCeiling)) × \(spacers.count)): \(layoutDescription())")
+            return
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.rampDelay) { [weak self] in
-            guard let self, self.rampToken == token else { return }
-            let edge = items
-                .filter { $0.length > 0 }
-                .compactMap { $0.button?.window?.frame.origin.x }
-                .filter { $0 > 0 }
-                .min() ?? 0
-            let limit = self.widthCeiling * CGFloat(items.count)
-
-            if edge >= lastEdge - 1 || total >= limit {
-                let settled = min(total + 200, limit)
-                self.share(settled, across: items)
-                self.remember(total)
-                let short = self.strandedWidth > 0 ? ", \(Int(self.strandedWidth))pt still showing out of reach" : ""
-                Log.note("Hidden with \(Int(settled))pt (ceiling \(Int(self.widthCeiling)) × \(items.count)), opened at \(Int(self.startingWidth))\(short): \(self.layoutDescription())")
-                return
-            }
-            Log.note("Ramp \(Int(total))pt, far edge \(Int(edge))")
-            self.grow(items, token: token, total: min(total + Self.rampStep, limit), lastEdge: edge)
+            self?.grow(token: token, from: now + Self.rampStep)
         }
     }
 
-    /// Shares one total width across the spacers, filling each to its ceiling in turn.
+    /// The total width the spacers hold right now.
+    private var pushedTotal: CGFloat {
+        spacers.map { max(0, $0.length) }.reduce(0, +)
+    }
+
+    /// Shares one total width across the spacers, nearest the mark first, each up to its
+    /// ceiling.
     private func share(_ total: CGFloat, across items: [NSStatusItem]) {
         var left = total
         for item in items {
             let take = min(left, widthCeiling)
-            if take > 0 {
-                widen(item, to: take)
-            } else {
+            if take > 1 {
+                if abs(item.length - take) > 0.5 { widen(item, to: take) }
+            } else if item.length > 1 {
                 shrink(item)
             }
-            left -= take
+            left -= max(0, take)
         }
     }
 
-    /// Where the ramp begins. The first hide on a bar walks up from nothing, which is the
-    /// icons visibly sliding away. After that it opens straight at the width that worked
-    /// last time, so the icons go in one frame and the ramp only confirms the bar is full.
+    /// Where the ramp begins. The first hide on a setup walks up from nothing, which is
+    /// the icons visibly sliding away. After that it opens two steps short of the width
+    /// that worked last time, so the icons go at once and the last steps stay small.
     private var startingWidth: CGFloat {
-        let bar = Double(NSScreen.main?.frame.width ?? 0)
-        guard preferences.hidingBarWidth == bar, preferences.hidingWidth > 200 else {
+        guard preferences.hidingBarWidth == barKey, preferences.hidingWidth > 200 else {
             return Self.rampStep
         }
-        return max(Self.rampStep, CGFloat(preferences.hidingWidth))
+        return max(Self.rampStep, CGFloat(preferences.hidingWidth) - 2 * Self.rampStep)
     }
 
-    /// Keeps the narrowest width that has done the job on this bar. Narrowest, because the
-    /// number creeps up otherwise, and too wide is a width macOS ignores.
     private func remember(_ width: CGFloat) {
-        let bar = Double(NSScreen.main?.frame.width ?? 0)
-        let known = preferences.hidingBarWidth == bar ? preferences.hidingWidth : 0
-        preferences.hidingWidth = known > 200 ? min(known, Double(width)) : Double(width)
-        preferences.hidingBarWidth = bar
+        guard preferences.hidingBarWidth != barKey || preferences.hidingWidth != Double(width) else { return }
+        preferences.hidingWidth = Double(width)
+        preferences.hidingBarWidth = barKey
     }
 
     // MARK: - The mark
@@ -629,16 +730,24 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         if isCollapsed { expand() } else { collapse() }
     }
 
-    func collapse() {
+    /// A click that lands while the bar is being read again is kept, not dropped.
+    private var collapseRetry: DispatchWorkItem?
+
+    func collapse(attempt: Int = 0) {
+        collapseRetry?.cancel()
         guard !isCollapsed else { return }
-        guard !reseating, !barSettling else { return }
-        guard assignRoles() else {
-            Log.note("Not hiding yet: the menu bar has not settled. \(layoutDescription())")
-            return
-        }
-        guard blockIsWhole else {
-            Log.note("Not hiding yet: the items are in pieces, seating them again first.")
-            reseatIfBroken()
+        guard !reseating, !barSettling, !confirmingBreak, assignRoles(), blockIsWhole else {
+            if !reseating, !barSettling, !confirmingBreak, markX != nil, !blockIsWhole {
+                reseatIfBroken()
+            }
+            guard attempt < 8 else {
+                Log.note("Not hiding: the menu bar did not settle. \(layoutDescription())")
+                return
+            }
+            Log.note("Hide waiting for the bar, try \(attempt + 1). \(layoutDescription())")
+            let work = DispatchWorkItem { [weak self] in self?.collapse(attempt: attempt + 1) }
+            collapseRetry = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
             return
         }
         Log.note("Hiding: \(layoutDescription())")
@@ -650,6 +759,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     func expand() {
+        collapseRetry?.cancel()
         guard isCollapsed else { return }
         isCollapsed = false
         applyLayout()
@@ -665,7 +775,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private func prepareAfterLaunch(attempt: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, !self.isCollapsed else { return }
-            if self.reseating || self.barSettling {
+            if self.reseating || self.barSettling || self.confirmingBreak {
                 self.prepareAfterLaunch(attempt: attempt)
             } else if self.assignRoles(), self.blockIsWhole {
                 if AutoHideSchedule.shouldScheduleAfterLaunch(
@@ -707,7 +817,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// positions instead of leaving Duck permanently open.
     private func hideAfterMenuBarSettles(attempt: Int) {
         guard preferences.autoHide, !isCollapsed else { return }
-        guard !reseating, assignRoles(), blockIsWhole else {
+        guard !reseating, !barSettling, !confirmingBreak, assignRoles(), blockIsWhole else {
             guard AutoHideSchedule.shouldRetry(after: attempt) else {
                 Log.note("Auto-hide gave up after \(attempt) retries: the menu bar stayed unsettled. \(layoutDescription())")
                 return
@@ -723,11 +833,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     // MARK: - Positions
 
-    /// Each menu bar item lives in its own small window. Comparing their x origins tells us
+    /// Each menu bar item lives in its own small window. Comparing their right edges tells us
     /// the order they are in. Only meaningful while showing.
-    private func originX(of item: NSStatusItem) -> CGFloat? {
-        guard let window = item.button?.window, window.frame.width > 0, window.frame.origin.x > 0 else { return nil }
-        return window.frame.origin.x
+    private func rightEdge(of item: NSStatusItem) -> CGFloat? {
+        guard let window = item.button?.window, window.frame.origin.x > 0 else { return nil }
+        return window.frame.maxX
     }
 
     @objc private func screenParametersChanged() {
@@ -747,48 +857,49 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// second or two, and the bar is half laid out the whole time. Let everything back out,
     /// do nothing until it has been quiet for a few seconds, then put the spacers back to
     /// their single point, check the block, and hide again if it was hidden.
+    ///
+    /// Hidden icons stay hidden the whole way through. 1.1.2 showed them for the change and
+    /// hid them again after, which was every icon spilling out and sliding back in on each
+    /// plug and unplug. Now the hide is only kept inside the new ceiling at once, so macOS
+    /// never ignores a spacer, and topped up for the new screens once the bar is quiet.
     private func waitForBarToSettle() {
-        let wasHidden = isCollapsed || settleWantsHide
-        settleWantsHide = wasHidden
         barSettling = true
         rolesRefresh?.cancel()
-        autoHideTimer?.invalidate()
+        collapseRetry?.cancel()
         if isCollapsed {
-            // The hide was measured for the old bar.
-            isCollapsed = false
+            rampToken += 1
+            share(pushedTotal, across: spacers)
+        } else {
+            autoHideTimer?.invalidate()
         }
-        applyLayout()
 
         settleWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.barSettling = false
-            self.settleWantsHide = false
-            // Fresh layout pass on the settled bar: the spacers' windows are sized by
-            // hand, and a size set during the change can leave them drawn in the wrong
-            // place until it is set again.
-            self.applyLayout()
-            Log.note("Bar settled on \(NSScreen.screens.map { Int($0.frame.width) }): \(self.layoutDescription())")
-            self.checkAfterSettling(hideAgain: wasHidden, attempt: 0)
+            Log.note("Bar settled on \(NSScreen.screens.map { Int($0.frame.width) }), \(self.isCollapsed ? "hidden" : "showing"): \(self.layoutDescription())")
+            if self.isCollapsed {
+                self.rampToken += 1
+                self.grow(token: self.rampToken, from: self.pushedTotal)
+            } else {
+                self.resyncSpacers()
+                self.checkAfterSettling(attempt: 0)
+            }
         }
         settleWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleDelay, execute: work)
     }
 
-    private func checkAfterSettling(hideAgain: Bool, attempt: Int) {
+    private func checkAfterSettling(attempt: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, !self.isCollapsed, !self.barSettling else { return }
-            if self.reseating {
-                self.checkAfterSettling(hideAgain: hideAgain, attempt: attempt)
+            if self.reseating || self.confirmingBreak {
+                self.checkAfterSettling(attempt: attempt)
             } else if self.assignRoles(), self.blockIsWhole {
-                if hideAgain {
-                    self.collapse()
-                } else {
-                    self.scheduleAutoHideIfNeeded()
-                }
+                self.scheduleAutoHideIfNeeded()
             } else if attempt < 6 {
                 self.reseatIfBroken(giveUpWaiting: attempt == 5)
-                self.checkAfterSettling(hideAgain: hideAgain, attempt: attempt + 1)
+                self.checkAfterSettling(attempt: attempt + 1)
             } else {
                 Log.note("Did not hide after the bar changed: it never settled. \(self.layoutDescription())")
             }
@@ -803,7 +914,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             let role = item === mark ? "mark" : "spacer"
             let frame = item.button?.window?.frame ?? .zero
             let holder = widthHolders[ObjectIdentifier(item)]
-            let held = holder.map { $0.isActive ? "held" : "free" } ?? "noholder"
+            let held = holder.map { $0.isActive ? "held\(Int($0.constant))" : "free" } ?? "noholder"
             return "\(index):\(role) len=\(Int(item.length)) x=\(Int(frame.origin.x)) w=\(Int(frame.width)) \(held)\(item.isVisible ? "" : " invisible")"
         }
         let edgeFrame = edge.button?.window?.frame ?? .zero
@@ -844,6 +955,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         Log:
         \(Log.tail())
         """
+    }
+
+    @objc private func stressStale() {
+        for spacer in spacers where spacer.length <= 1 {
+            guard let window = spacer.button?.window else { continue }
+            window.setFrameOrigin(NSPoint(x: max(1, window.frame.origin.x - 90), y: window.frame.origin.y))
+        }
+        Log.note("Stress: spacers knocked out of place: \(layoutDescription())")
     }
 
     @objc private func menuCopyDiagnostics() {
