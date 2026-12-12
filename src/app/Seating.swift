@@ -65,14 +65,22 @@ enum Seating {
         UserDefaults.standard.set(position, forKey: prefix + name)
     }
 
-    /// Asks macOS for consecutive slots, mark first. Has to be written before the items are
-    /// made: this is read once, as an item appears, and never again.
+    /// Asks macOS for slots packed tight behind the mark, mark first. Has to be written
+    /// before the items are made: this is read once, as an item appears, and never again.
+    ///
+    /// The spacers take tenths, not whole numbers. Other apps' icons hold whole slots, and
+    /// any whole number between the mark's and a spacer's lets an icon in between, where
+    /// it can never be hidden. Measured on macOS 27 with a test icon at 50.5: spacers at
+    /// 51 and up let it in, spacers at 50.1 to 50.4 keep it out.
     static func claim(_ names: [String], from position: Double) {
         let start = min(max(position, range.lowerBound), range.upperBound)
         for (offset, name) in names.enumerated() {
-            UserDefaults.standard.set(start + Double(offset), forKey: prefix + name)
+            UserDefaults.standard.set(start + Double(offset) * gap, forKey: prefix + name)
         }
     }
+
+    /// How far apart the mark and its spacers are asked to sit.
+    static let gap = 0.1
 
     /// Drops the positions asked for at every earlier seating, and the old unnumbered names
     /// from before Duck seated anything, so the defaults file does not collect a line per

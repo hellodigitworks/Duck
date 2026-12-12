@@ -166,10 +166,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     /// Makes one item per name, mark first. The mark sizes itself to its picture; the
     /// spacers start at nothing and are widened only while hiding.
-    private static func makeItems(named names: [String], allSpacers: Bool = false) -> [NSStatusItem] {
+    private static func makeItems(named names: [String]) -> [NSStatusItem] {
         names.enumerated().map { index, name in
             let item = NSStatusBar.system.statusItem(
-                withLength: index == 0 && !allSpacers ? NSStatusItem.variableLength : 0)
+                withLength: index == 0 ? NSStatusItem.variableLength : 0)
             item.autosaveName = name
             return item
         }
@@ -201,17 +201,25 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// with Duck closed. Zero-width spacers share the mark's left edge, so any gap here is
     /// another app's icon.
     private var blockIsWhole: Bool {
-        guard let markFrame = mark.button?.window?.frame, markFrame.origin.x > 0, orderIsRight
-        else { return false }
-        return spacersBesideMark(markFrame)
-    }
-
-    private func spacersBesideMark(_ markFrame: CGRect) -> Bool {
+        guard let markFrame = mark.button?.window?.frame, canHide else { return false }
         let frames = spacers.compactMap { $0.button?.window?.frame }.filter { $0.origin.x > 0 }
-        guard !frames.isEmpty, frames.allSatisfy({ $0.maxX <= markFrame.minX + 0.5 }) else { return false }
         let nearest = frames.map(\.maxX).max() ?? 0
         return markFrame.minX - nearest <= 2
     }
+
+    /// True when hiding is safe: the mark is on the bar and every spacer is on its left.
+    /// An icon between them only stays visible. A spacer on the mark's right would push
+    /// the mark itself off the bar, so that is never hidden with.
+    private var canHide: Bool {
+        guard let markFrame = mark.button?.window?.frame, markFrame.origin.x > 0, orderIsRight
+        else { return false }
+        let frames = spacers.compactMap { $0.button?.window?.frame }.filter { $0.origin.x > 0 }
+        return !frames.isEmpty && frames.allSatisfy { $0.maxX <= markFrame.minX + 0.5 }
+    }
+
+    /// When the spacers were last made again to close a gap, so two checks in a row do not
+    /// both start one.
+    private var lastGapSeating = Date.distantPast
 
     /// The mark's slot is the smallest, so it sits to the right of every spacer.
     private var orderIsRight: Bool {
@@ -262,52 +270,17 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             reseat()
             return
         }
-        Log.note("Another icon sits between the mark and its spacers: \(layoutDescription())")
-        reseatSpacers(attempt: 0)
-    }
-
-    /// Makes only the spacers again, in slots just after the mark's, so they land between
-    /// the mark and whatever icon has slipped in. The mark is never touched: it stays where
-    /// it is, and nothing anyone can see moves, because the spacers are zero wide.
-    ///
-    /// The slot is a fraction past the mark's. macOS orders by the number, so a fraction
-    /// sits closer to the mark than any whole slot another app holds.
-    private func reseatSpacers(attempt: Int) {
-        guard !reseating else { return }
-        reseating = true
-        let markSlot = mark.autosaveName.flatMap(Seating.position(of:)) ?? preferences.seat
-        let step = [0.01, 0.001, 0.1][min(attempt, 2)]
-        for spacer in spacers { NSStatusBar.system.removeStatusItem(spacer) }
-        preferences.seating += 1
-        let names = (0..<spacers.count).map { Seating.name("spacer\($0)", seating: preferences.seating) }
-        for (index, name) in names.enumerated() {
-            Seating.claimOne(name, at: markSlot + step * Double(index + 1))
+        guard canHide else {
+            Log.note("A spacer is not on the mark's left, seating again: \(layoutDescription())")
+            reseat()
+            return
         }
-        let markName = mark.autosaveName ?? ""
-        let edgeName = edge.autosaveName ?? ""
-        seatedNames = [markName] + names + [edgeName]
-        spacers = StatusBarController.makeItems(named: names, allSpacers: true)
-        items = [mark] + spacers
-        readWidthHolders()
-        configureRoles()
-
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.reseating = false
-            self.seatedAt = Date()
-            if let frame = self.mark.button?.window?.frame, self.spacersBesideMark(frame) {
-                Seating.forget(keeping: self.seatedNames)
-                Log.note("Spacers back beside the mark at slot +\(step): \(self.layoutDescription())")
-                self.scheduleAutoHideIfNeeded()
-            } else if attempt < 2 {
-                self.reseatSpacers(attempt: attempt + 1)
-            } else {
-                Seating.forget(keeping: self.seatedNames)
-                Log.note("Could not get the spacers beside the mark. Icons in between stay visible: \(self.layoutDescription())")
-            }
-        }
-        reseatWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
+        // Seating again blinks the mark for a moment, so one try per half minute. An icon
+        // that is still in the gap afterwards stays visible until the next try.
+        guard Date().timeIntervalSince(lastGapSeating) > 30 else { return }
+        lastGapSeating = Date()
+        Log.note("Another icon sits between the mark and its spacers, seating again: \(layoutDescription())")
+        reseat()
     }
 
     /// When the items were last made again. New items take a moment to find their place,
@@ -369,7 +342,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     /// Reads back what that seat actually did, and decides whether to try another.
     private func judge() {
-        guard let landed = markX, blockIsWhole else {
+        guard let landed = markX, canHide else {
             Log.note("Seat \(Int(preferences.seat)) did not come back whole: \(layoutDescription())")
             takeNextSeat()
             return
@@ -725,8 +698,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         collapseRetry?.cancel()
         guard !isCollapsed else { return }
         guard !reseating, !barSettling, Date().timeIntervalSince(seatedAt) > 1.5,
-              assignRoles(), blockIsWhole else {
-            if !reseating, !barSettling, markX != nil, !blockIsWhole {
+              assignRoles(), canHide else {
+            if !reseating, !barSettling, markX != nil, !canHide {
                 reseatIfBroken()
             }
             guard attempt < 8 else {
@@ -766,7 +739,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             guard let self, !self.isCollapsed else { return }
             if self.reseating || self.barSettling {
                 self.prepareAfterLaunch(attempt: attempt)
-            } else if self.assignRoles(), self.blockIsWhole {
+            } else if self.assignRoles(), self.canHide {
                 if AutoHideSchedule.shouldScheduleAfterLaunch(
                     hasHiddenBefore: self.preferences.hasHiddenBefore,
                     autoHideEnabled: self.preferences.autoHide) {
@@ -810,7 +783,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             waitUntilBarIsFree(freeSince: nil)
             return
         }
-        guard !reseating, !barSettling, assignRoles(), blockIsWhole else {
+        guard !reseating, !barSettling, assignRoles(), canHide else {
             guard AutoHideSchedule.shouldRetry(after: attempt) else {
                 Log.note("Auto-hide gave up after \(attempt) retries: the menu bar stayed unsettled. \(layoutDescription())")
                 return
@@ -942,7 +915,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             guard let self, !self.isCollapsed, !self.barSettling else { return }
             if self.reseating {
                 self.checkAfterSettling(attempt: attempt)
-            } else if self.assignRoles(), self.blockIsWhole {
+            } else if self.assignRoles(), self.canHide {
                 self.scheduleAutoHideIfNeeded()
             } else if attempt < 6 {
                 self.reseatIfBroken(giveUpWaiting: attempt == 5)
