@@ -17,13 +17,17 @@ public enum BarInUse {
         public var owner: String
         public var bounds: CGRect
         public var alpha: Double
+        /// Owned by Control Center or Notification Center, which draw the battery, Wi-Fi,
+        /// sound and clock menus, and the panels of most system icons.
+        public var fromSystemBar: Bool
 
-        public init(layer: Int, ownerPID: Int32, owner: String, bounds: CGRect, alpha: Double) {
+        public init(layer: Int, ownerPID: Int32, owner: String, bounds: CGRect, alpha: Double, fromSystemBar: Bool = false) {
             self.layer = layer
             self.ownerPID = ownerPID
             self.owner = owner
             self.bounds = bounds
             self.alpha = alpha
+            self.fromSystemBar = fromSystemBar
         }
     }
 
@@ -43,6 +47,10 @@ public enum BarInUse {
                   window.bounds.width >= 40, window.bounds.height >= 20
             else { return false }
             if window.layer == menuLayer { return true }
+            // Measured on macOS 27: opening the battery or Wi-Fi menu puts up a full-screen
+            // window at layer 23 owned by Notification Center. It is only there while a
+            // system menu is open.
+            if window.fromSystemBar, panelLayers.contains(window.layer), window.layer != menuBarLayer { return true }
             guard panelLayers.contains(window.layer), window.layer != menuBarLayer else { return false }
             // Hangs from the bar: starts at its bottom edge or a little below, never over it.
             return barBottoms.contains { window.bounds.minY >= $0 - 2 && window.bounds.minY <= $0 + hangReach }
@@ -53,4 +61,9 @@ public enum BarInUse {
     /// the pointer is still on its way out.
     public static let graceAfterClose: TimeInterval = 2
     public static let pollInterval: TimeInterval = 0.5
+}
+
+extension BarInUse {
+    /// The apps that draw the system's own menu bar menus.
+    public static let systemBarApps: Set<String> = ["com.apple.controlcenter", "com.apple.notificationcenterui"]
 }

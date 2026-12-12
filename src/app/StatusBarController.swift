@@ -147,6 +147,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             DistributedNotificationCenter.default().addObserver(
                 self, selector: #selector(macWoke),
                 name: Notification.Name("com.hdw.duck.stress.wake"), object: nil)
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name("com.hdw.duck.stress.push"), object: nil, queue: .main
+            ) { [weak self] note in
+                guard let self, self.isCollapsed, let text = note.object as? String, let total = Double(text) else { return }
+                self.rampToken += 1
+                self.share(CGFloat(total), across: self.spacers)
+                Log.note("Stress: pushing \(Int(total))pt: \(self.layoutDescription())")
+            }
         }
 
         // The buttons need a layout pass before their positions can be trusted. Once the
@@ -184,22 +192,29 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
     }
 
-    /// True when the mark is Duck's rightmost item and a spacer sits right beside it.
+    /// True when the mark is on the bar with its spacers on its left.
     ///
-    /// That is all hiding needs. The spacer nearest the mark is widened first and pushes
-    /// everything on its left, other spacers and any icon between them included, so only
-    /// an icon wedged between the mark and that spacer can never be moved off the bar.
-    /// Asking for all five in one unbroken run, as 1.1.2 did, called the bar broken over
-    /// gaps that hid nothing, and every one of those re-seated the mark somewhere new.
+    /// Read from the slots macOS keeps on record for each item, never from where their
+    /// windows say they are. A zero-width spacer's window reports places it has left: after
+    /// a reflow, a sleep, or the recording dot appearing, it can say it sits 40 or 80 points
+    /// away, and every one of those readings made Duck seat its items again, moving the mark
+    /// and changing which icons hide. The slots only change when someone ⌘-drags the mark,
+    /// which is the one case that does need the spacers brought back beside it.
+    ///
+    /// An icon from another app can still land between the mark and its spacers. That icon
+    /// stays visible, and it can be ⌘-dragged further left. Duck no longer tears the bar
+    /// down to guess at it.
     private var blockIsWhole: Bool {
-        guard let markFrame = mark.button?.window?.frame, markFrame.origin.x > 0 else { return false }
-        let others = spacers
-            .compactMap { $0.button?.window?.frame }
-            .filter { $0.origin.x > 0 }
-        // Spacers are zero wide, so the one beside the mark shares its left edge.
-        guard !others.isEmpty, others.allSatisfy({ $0.maxX <= markFrame.minX + 0.5 }) else { return false }
-        let nearest = others.map(\.maxX).max() ?? 0
-        return markFrame.minX - nearest <= 2
+        guard markX != nil else { return false }
+        return orderIsRight
+    }
+
+    /// The mark's slot is the smallest, so it sits to the right of every spacer.
+    private var orderIsRight: Bool {
+        guard let markSlot = mark.autosaveName.flatMap(Seating.position(of:)) else { return true }
+        let slots = spacers.compactMap { $0.autosaveName.flatMap(Seating.position(of:)) }
+        guard let nearest = slots.min() else { return true }
+        return markSlot < nearest
     }
 
     /// Puts every narrow spacer back to zero width, the way `shrink` leaves it, and has the
@@ -230,7 +245,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// items can be missing for seconds, and starting over then threw away the place the
     /// person had chosen. Only `giveUpWaiting` falls back to a seat known to draw.
     private func reseatIfBroken(giveUpWaiting: Bool = false) {
-        guard !isCollapsed, !reseating, !barSettling, !confirmingBreak, !blockIsWhole else { return }
+        guard !isCollapsed, !reseating, !barSettling, !blockIsWhole else { return }
         guard markX != nil else {
             guard giveUpWaiting else { return }
             preferences.seat = Seating.fallback
@@ -238,42 +253,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             reseat()
             return
         }
-        // Seating again moves the mark, and with it which icons hide, so it is only ever
-        // done on a reading that holds up. Most broken readings are stale windows.
-        confirmingBreak = true
-        Log.note("Block looks broken, checking again: \(layoutDescription())")
-        resyncSpacers()
-        confirmBreak(pass: 1)
+        Log.note("The mark was moved past its spacers, seating them beside it: \(layoutDescription())")
+        reseat()
     }
 
-    /// Reads the bar again after each resync. Two passes, because one does not always
-    /// reach every window; only a bar still broken after both is seated again.
-    private func confirmBreak(pass: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            guard let self else { return }
-            guard !self.isCollapsed, !self.reseating, !self.barSettling else {
-                self.confirmingBreak = false
-                return
-            }
-            self.assignRoles(confirmed: true)
-            if self.blockIsWhole {
-                self.confirmingBreak = false
-                Log.note("Block was whole, the reading was stale: \(self.layoutDescription())")
-                return
-            }
-            if pass < 2 {
-                self.resyncSpacers(nudge: 1)
-                self.confirmBreak(pass: pass + 1)
-                return
-            }
-            self.confirmingBreak = false
-            Log.note("Block broken, seating again: \(self.layoutDescription())")
-            self.reseat()
-        }
-    }
-
-    /// True while a broken-looking bar is being read again before anything is moved.
-    private var confirmingBreak = false
+    /// When the items were last made again. New items take a moment to find their place,
+    /// and widening one before it has, as an auto-hide straight after a seating did, can
+    /// push the mark itself off the bar.
+    private var seatedAt = Date.distantPast
 
     /// Seats being tried, in order, until the five come back as one run.
     private var seatQueue: [Double] = []
@@ -296,7 +283,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         guard !seatQueue.isEmpty else {
             reseating = false
             Log.note("Gave up seating. The bar has no clear run of five: \(layoutDescription())")
-            measureStranded(mark: mark, spacers: spacers)
             return
         }
         settle(at: seatQueue.removeFirst())
@@ -337,6 +323,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
 
         reseating = false
+        seatedAt = Date()
         seatQueue = []
         Seating.forget(keeping: seatedNames)
         strandedWidth = 0
@@ -422,76 +409,17 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     // MARK: - Roles
 
-    /// The rightmost of Duck's items is the mark; the rest push. macOS and the user both
-    /// move these around, so the roles are read back from where they actually are.
-    ///
-    /// Moving the mark's picture to another item is visible, so a reading that would do it
-    /// is taken again after the spacers are resynced. Only a second reading that agrees
-    /// moves anything. Returns false while that second reading is pending.
+    /// The mark is always the first item made; the rest push, nearest the mark first, which
+    /// is the order of their slots. Returns false while the bar has not drawn the mark.
     @discardableResult
-    private func assignRoles(confirmed: Bool = false) -> Bool {
-        guard !isCollapsed else { return false }
-        var positioned: [(item: NSStatusItem, x: CGFloat)] = []
-        for item in items {
-            // A spacer pushed off a crowded bar has no place. It is still a spacer.
-            guard let x = rightEdge(of: item) else {
-                if item === mark { return false }
-                continue
-            }
-            positioned.append((item, x))
+    private func assignRoles() -> Bool {
+        guard !isCollapsed, markX != nil else { return false }
+        let slot: (NSStatusItem) -> Double = { item in
+            item.autosaveName.flatMap(Seating.position(of:)) ?? .greatestFiniteMagnitude
         }
-        // By right edge, since the spacers are zero wide and share the mark's left edge.
-        // A tie keeps the mark it has: only a real move hands the picture to another item.
-        let placed = positioned.sorted { a, b in
-            if abs(a.x - b.x) > 0.5 { return a.x > b.x }
-            return a.item === mark && b.item !== mark
-        }.map(\.item)
-        guard let newMark = placed.first, placed.count > 1 else { return false }
-        let unplaced = items.filter { item in !placed.contains { $0 === item } }
-        let newSpacers = Array(placed.dropFirst()) + unplaced
-
-        if newMark !== mark {
-            guard confirmed else {
-                resyncSpacers()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-                    self?.assignRoles(confirmed: true)
-                }
-                return false
-            }
-            mark = newMark
-            spacers = newSpacers
-            configureRoles()
-            Log.note("Roles reassigned by position: \(layoutDescription())")
-        } else if !newSpacers.elementsEqual(spacers, by: ===) {
-            // Only the order the spacers fill in. Nothing on screen changes.
-            spacers = newSpacers
-        }
-        measureStranded(mark: newMark, spacers: newSpacers)
+        let ordered = spacers.sorted { slot($0) < slot($1) }
+        if !ordered.elementsEqual(spacers, by: ===) { spacers = ordered }
         return true
-    }
-
-    /// The gap between the rightmost spacer's right edge and the mark's left edge. Anything
-    /// in there belongs to another app and sits on the wrong side of every spacer Duck has,
-    /// so widening cannot move it off the bar. Only meaningful while showing.
-    private func measureStranded(mark: NSStatusItem, spacers: [NSStatusItem]) {
-        guard let markFrame = mark.button?.window?.frame, markFrame.origin.x > 0 else { return }
-        let nearest = spacers
-            .compactMap { $0.button?.window?.frame }
-            .filter { $0.origin.x > 0 }
-            .map(\.maxX)
-            .max()
-        guard let nearest else { return }
-        // A point or two is rounding, not another app's icon.
-        let gap = max(0, markFrame.origin.x - nearest)
-        let measured = gap < 8 ? 0 : gap
-        guard abs(measured - strandedWidth) > 1 else { return }
-        strandedWidth = measured
-        applyMarkTooltip()
-        if measured > 0 {
-            Log.note("Out of reach: \(Int(measured))pt of other icons sit between Duck's last spacer and the mark. Widening cannot move them. \(layoutDescription())")
-        } else {
-            Log.note("Back in reach: Duck's spacers are next to the mark again.")
-        }
     }
 
     /// How many icons that gap is worth. Menu bar items run about 32pt, so this is a count
@@ -738,8 +666,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     func collapse(attempt: Int = 0) {
         collapseRetry?.cancel()
         guard !isCollapsed else { return }
-        guard !reseating, !barSettling, !confirmingBreak, assignRoles(), blockIsWhole else {
-            if !reseating, !barSettling, !confirmingBreak, markX != nil, !blockIsWhole {
+        guard !reseating, !barSettling, Date().timeIntervalSince(seatedAt) > 1.5,
+              assignRoles(), blockIsWhole else {
+            if !reseating, !barSettling, markX != nil, !orderIsRight {
                 reseatIfBroken()
             }
             guard attempt < 8 else {
@@ -777,7 +706,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private func prepareAfterLaunch(attempt: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, !self.isCollapsed else { return }
-            if self.reseating || self.barSettling || self.confirmingBreak {
+            if self.reseating || self.barSettling {
                 self.prepareAfterLaunch(attempt: attempt)
             } else if self.assignRoles(), self.blockIsWhole {
                 if AutoHideSchedule.shouldScheduleAfterLaunch(
@@ -823,7 +752,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             waitUntilBarIsFree(freeSince: nil)
             return
         }
-        guard !reseating, !barSettling, !confirmingBreak, assignRoles(), blockIsWhole else {
+        guard !reseating, !barSettling, assignRoles(), blockIsWhole else {
             guard AutoHideSchedule.shouldRetry(after: attempt) else {
                 Log.note("Auto-hide gave up after \(attempt) retries: the menu bar stayed unsettled. \(layoutDescription())")
                 return
@@ -875,10 +804,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                   let raw = info[kCGWindowBounds as String] as? NSDictionary,
                   let bounds = CGRect(dictionaryRepresentation: raw)
             else { return nil }
+            let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
             return BarInUse.Window(
                 layer: layer, ownerPID: pid,
                 owner: info[kCGWindowOwnerName as String] as? String ?? "",
-                bounds: bounds, alpha: info[kCGWindowAlpha as String] as? Double ?? 1)
+                bounds: bounds, alpha: info[kCGWindowAlpha as String] as? Double ?? 1,
+                fromSystemBar: BarInUse.systemBarApps.contains(bundle))
         }
         // Window-list y runs down from the top of the first screen.
         let top = NSScreen.screens.first?.frame.maxY ?? 0
@@ -951,7 +882,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private func checkAfterSettling(attempt: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, !self.isCollapsed, !self.barSettling else { return }
-            if self.reseating || self.confirmingBreak {
+            if self.reseating {
                 self.checkAfterSettling(attempt: attempt)
             } else if self.assignRoles(), self.blockIsWhole {
                 self.scheduleAutoHideIfNeeded()
@@ -975,8 +906,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             let held = holder.map { $0.isActive ? "held\(Int($0.constant))" : "free" } ?? "noholder"
             return "\(index):\(role) len=\(Int(item.length)) x=\(Int(frame.origin.x)) w=\(Int(frame.width)) \(held)\(item.isVisible ? "" : " invisible")"
         }
+        let markSeen = mark.button?.window?.occlusionState.contains(.visible) == true ? "mark seen" : "MARK NOT SEEN"
         let edgeFrame = edge.button?.window?.frame ?? .zero
-        return (described + ["line x=\(Int(edgeFrame.origin.x)) w=\(Int(edgeFrame.width))\(edge.isVisible ? "" : " invisible")"])
+        return (described + ["line x=\(Int(edgeFrame.origin.x)) w=\(Int(edgeFrame.width))\(edge.isVisible ? "" : " invisible")", markSeen])
             .joined(separator: " | ")
     }
 

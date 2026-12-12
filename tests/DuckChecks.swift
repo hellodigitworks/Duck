@@ -152,6 +152,10 @@ do {
     check(!BarInUse.isInUse([win(24, 0, owner: "Window Server", w: 1710, h: 38)], ownPID: 1, barBottoms: bar), "the menu bar itself does not")
     check(!BarInUse.isInUse([win(1000, 0, w: 1, h: 1)], ownPID: 1, barBottoms: bar), "a one-point helper window does not")
     check(!BarInUse.isInUse([win(1000, 795, w: 120, h: 72)], ownPID: 1, barBottoms: bar), "an overlay at the bottom of the screen does not")
+    var system = win(23, 0, owner: "Notification Centre", w: 1710, h: 1112)
+    system.fromSystemBar = true
+    check(BarInUse.isInUse([system], ownPID: 1, barBottoms: bar), "the battery or Wi-Fi menu holds auto-hide")
+    check(!BarInUse.isInUse([win(23, 0, owner: "Some App", w: 1710, h: 1112)], ownPID: 1, barBottoms: bar), "another app's full-screen layer does not")
 }
 
 if failed == 0 {
