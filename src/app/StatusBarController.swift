@@ -166,10 +166,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     /// Makes one item per name, mark first. The mark sizes itself to its picture; the
     /// spacers start at nothing and are widened only while hiding.
-    private static func makeItems(named names: [String]) -> [NSStatusItem] {
+    private static func makeItems(named names: [String], allSpacers: Bool = false) -> [NSStatusItem] {
         names.enumerated().map { index, name in
             let item = NSStatusBar.system.statusItem(
-                withLength: index == 0 ? NSStatusItem.variableLength : 0)
+                withLength: index == 0 && !allSpacers ? NSStatusItem.variableLength : 0)
             item.autosaveName = name
             return item
         }
@@ -192,21 +192,25 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
     }
 
-    /// True when the mark is on the bar with its spacers on its left.
+    /// True when the mark is on the bar, its spacers are on its left, and the nearest one
+    /// sits right against it.
     ///
-    /// Read from the slots macOS keeps on record for each item, never from where their
-    /// windows say they are. A zero-width spacer's window reports places it has left: after
-    /// a reflow, a sleep, or the recording dot appearing, it can say it sits 40 or 80 points
-    /// away, and every one of those readings made Duck seat its items again, moving the mark
-    /// and changing which icons hide. The slots only change when someone ⌘-drags the mark,
-    /// which is the one case that does need the spacers brought back beside it.
-    ///
-    /// An icon from another app can still land between the mark and its spacers. That icon
-    /// stays visible, and it can be ⌘-dragged further left. Duck no longer tears the bar
-    /// down to guess at it.
+    /// A widened spacer only pushes what is on its left, so an icon between the mark and
+    /// its nearest spacer can never be hidden. macOS 27 drops other apps' icons into that
+    /// gap whenever an app starts or the bar fills up, which is what left icons showing
+    /// with Duck closed. Zero-width spacers share the mark's left edge, so any gap here is
+    /// another app's icon.
     private var blockIsWhole: Bool {
-        guard markX != nil else { return false }
-        return orderIsRight
+        guard let markFrame = mark.button?.window?.frame, markFrame.origin.x > 0, orderIsRight
+        else { return false }
+        return spacersBesideMark(markFrame)
+    }
+
+    private func spacersBesideMark(_ markFrame: CGRect) -> Bool {
+        let frames = spacers.compactMap { $0.button?.window?.frame }.filter { $0.origin.x > 0 }
+        guard !frames.isEmpty, frames.allSatisfy({ $0.maxX <= markFrame.minX + 0.5 }) else { return false }
+        let nearest = frames.map(\.maxX).max() ?? 0
+        return markFrame.minX - nearest <= 2
     }
 
     /// The mark's slot is the smallest, so it sits to the right of every spacer.
@@ -253,8 +257,57 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             reseat()
             return
         }
-        Log.note("The mark was moved past its spacers, seating them beside it: \(layoutDescription())")
-        reseat()
+        guard orderIsRight else {
+            Log.note("The mark was moved past its spacers, seating them beside it: \(layoutDescription())")
+            reseat()
+            return
+        }
+        Log.note("Another icon sits between the mark and its spacers: \(layoutDescription())")
+        reseatSpacers(attempt: 0)
+    }
+
+    /// Makes only the spacers again, in slots just after the mark's, so they land between
+    /// the mark and whatever icon has slipped in. The mark is never touched: it stays where
+    /// it is, and nothing anyone can see moves, because the spacers are zero wide.
+    ///
+    /// The slot is a fraction past the mark's. macOS orders by the number, so a fraction
+    /// sits closer to the mark than any whole slot another app holds.
+    private func reseatSpacers(attempt: Int) {
+        guard !reseating else { return }
+        reseating = true
+        let markSlot = mark.autosaveName.flatMap(Seating.position(of:)) ?? preferences.seat
+        let step = [0.01, 0.001, 0.1][min(attempt, 2)]
+        for spacer in spacers { NSStatusBar.system.removeStatusItem(spacer) }
+        preferences.seating += 1
+        let names = (0..<spacers.count).map { Seating.name("spacer\($0)", seating: preferences.seating) }
+        for (index, name) in names.enumerated() {
+            Seating.claimOne(name, at: markSlot + step * Double(index + 1))
+        }
+        let markName = mark.autosaveName ?? ""
+        let edgeName = edge.autosaveName ?? ""
+        seatedNames = [markName] + names + [edgeName]
+        spacers = StatusBarController.makeItems(named: names, allSpacers: true)
+        items = [mark] + spacers
+        readWidthHolders()
+        configureRoles()
+
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.reseating = false
+            self.seatedAt = Date()
+            if let frame = self.mark.button?.window?.frame, self.spacersBesideMark(frame) {
+                Seating.forget(keeping: self.seatedNames)
+                Log.note("Spacers back beside the mark at slot +\(step): \(self.layoutDescription())")
+                self.scheduleAutoHideIfNeeded()
+            } else if attempt < 2 {
+                self.reseatSpacers(attempt: attempt + 1)
+            } else {
+                Seating.forget(keeping: self.seatedNames)
+                Log.note("Could not get the spacers beside the mark. Icons in between stay visible: \(self.layoutDescription())")
+            }
+        }
+        reseatWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
     }
 
     /// When the items were last made again. New items take a moment to find their place,
@@ -531,6 +584,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         spacers.map { max(0, $0.length) }.reduce(0, +)
     }
 
+    /// The mark's picture for the current look and turn.
+    private func markImage(style: MarkStyle? = nil) -> NSImage {
+        Mark.image(style: style ?? preferences.markStyle, fraction: markFraction)
+    }
+
     /// Shares one total width across the spacers, nearest the mark first, each up to its
     /// ceiling.
     private func share(_ total: CGFloat, across items: [NSStatusItem]) {
@@ -569,7 +627,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private func setMark(to target: CGFloat) {
         markAnimation?.invalidate()
         markAnimation = nil
-        mark.button?.image = Mark.image(style: preferences.markStyle, fraction:markFraction)
+        mark.button?.image = markImage()
         guard abs(target - markFraction) > 0.001 else { return }
 
         let start = markFraction
@@ -586,7 +644,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 ? 2 * progress * progress
                 : 1 - pow(-2 * progress + 2, 2) / 2
             self.markFraction = start + (target - start) * CGFloat(eased)
-            self.mark.button?.image = Mark.image(style: preferences.markStyle, fraction:self.markFraction)
+            self.mark.button?.image = self.markImage()
             if progress >= 1 {
                 timer.invalidate()
                 self.markAnimation = nil
@@ -637,7 +695,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] style in
                 guard let self else { return }
-                self.mark.button?.image = Mark.image(style: style, fraction: self.markFraction)
+                self.mark.button?.image = self.markImage(style: style)
             }
             .store(in: &cancellables)
     }
@@ -668,7 +726,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         guard !isCollapsed else { return }
         guard !reseating, !barSettling, Date().timeIntervalSince(seatedAt) > 1.5,
               assignRoles(), blockIsWhole else {
-            if !reseating, !barSettling, markX != nil, !orderIsRight {
+            if !reseating, !barSettling, markX != nil, !blockIsWhole {
                 reseatIfBroken()
             }
             guard attempt < 8 else {
