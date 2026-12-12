@@ -3,6 +3,8 @@
 Every release of Duck, newest first.
 
 ## [Unreleased]
+
+## [1.1.3] - 2026-12-13
 ### Changed
 - The line now stands just left of Duck's mark. Every icon left of the line hides, every icon between the line and the mark stays. Hold ⌘ and drag an icon across the line to choose, and it stays where you put it.
 - Duck waits while you are using the menu bar. With a menu or panel open from any icon, the icons stay out until you close it, then hide two seconds later.
