@@ -3,19 +3,23 @@
   <channel>
     <title>Duck updates</title>
     <item>
-      <title>Duck 1.1.2</title>
-      <pubDate>Sun, 04 Oct 2026 08:01:30 +0000</pubDate>
-      <sparkle:version>1.1.2</sparkle:version>
-      <sparkle:shortVersionString>1.1.2</sparkle:shortVersionString>
+      <title>Duck 1.1.3</title>
+      <pubDate>Sat, 12 Dec 2026 22:30:53 +0000</pubDate>
+      <sparkle:version>1.1.3</sparkle:version>
+      <sparkle:shortVersionString>1.1.3</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
       <description><![CDATA[
     <ul>
-      <li>Duck's mark stays where you put it. Restarting the Mac, waking it from sleep, or plugging a monitor in or out no longer moves it to another place in the menu bar.</li>
-      <li>Icons you want to keep showing no longer end up on the hiding side after a monitor change, and icons no longer get stuck next to the mark where they cannot hide.</li>
-      <li>Duck waits for the menu bar to finish loading at login instead of giving up and starting from a default spot.</li>
+      <li>The line now stands just left of Duck's mark. Every icon left of the line hides, every icon between the line and the mark stays. Hold ⌘ and drag an icon across the line to choose, and it stays where you put it.</li>
+      <li>Duck waits while you are using the menu bar. With a menu or panel open from any icon, the icons stay out until you close it, then hide two seconds later.</li>
+      <li>Duck no longer moves its mark or your icons around on its own. Icons you drag out stay out, icons you drag in stay in.</li>
+      <li>Showing and hiding no longer swap icons between the two sides.</li>
+      <li>Plugging a monitor in or taking it out keeps hidden icons hidden. Before, every icon came back out for a few seconds and slid away again.</li>
+      <li>A second screen of a different size no longer lets icons show through when you click over to it.</li>
+      <li>A click on the mark while the menu bar is still settling is kept, not dropped.</li>
     </ul>
       ]]></description>
-      <enclosure url="https://github.com/hellodigitworks/Duck/releases/download/v1.1.2/Duck.zip" length="3391282" type="application/octet-stream" sparkle:edSignature="NbT0Dn86beWrEExWgk74WCXeImxC7KqiPDEzprsuYGd8DH0dmLzo2P07EYzqJfUwj8uYZfZwlPNc/afiuptrBg==" />
+      <enclosure url="https://github.com/hellodigitworks/Duck/releases/download/v1.1.3/Duck.zip" length="3332160" type="application/octet-stream" sparkle:edSignature="BWIoJgIMXr82Y1qQaFDi+TIV0AoHGCBHwAQRQ27og9jfYmdFIzIaCkXeDh21Z/kmsKKaHgrJnAVM0X+tNE57Ag==" />
     </item>
   </channel>
 </rss>
