@@ -4,6 +4,10 @@ Every release of Duck, newest first.
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-15
+### Fixed
+- On a monitor, icons you dragged just left of the line no longer end up in the middle of the menu bar when Duck hides them. They go out of sight, as they do on the MacBook.
+
 ## [1.1.3] - 2026-12-13
 ### Changed
 - The line now stands just left of Duck's mark. Every icon left of the line hides, every icon between the line and the mark stays. Hold ⌘ and drag an icon across the line to choose, and it stays where you put it.

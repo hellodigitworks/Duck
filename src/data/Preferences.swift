@@ -32,6 +32,7 @@ public final class Preferences: ObservableObject {
         public static let showInDock = "showInDock"
         public static let seat = "seat"
         public static let seating = "seating"
+        public static let pusherSeating = "pusherSeating"
         public static let lastSeenVersion = "lastSeenVersion"
     }
 
@@ -88,6 +89,12 @@ public final class Preferences: ObservableObject {
         didSet { defaults.set(seating, forKey: Key.seating) }
     }
 
+    /// The same count for the blank pushers alone. They can be made again beside the line
+    /// without touching the mark or the line, so they keep a number of their own.
+    public var pusherSeating: Int {
+        didSet { defaults.set(pusherSeating, forKey: Key.pusherSeating) }
+    }
+
     /// The version whose notes have already been shown. Empty until Duck has shown a set
     /// once, which on an existing install means the update that first carried this.
     public var lastSeenVersion: String {
@@ -135,6 +142,10 @@ public final class Preferences: ObservableObject {
         showInDock = defaults.bool(forKey: Key.showInDock)
         seat = defaults.double(forKey: Key.seat)
         seating = defaults.integer(forKey: Key.seating)
+        // Up to 1.1.3 every item shared one number.
+        pusherSeating = defaults.object(forKey: Key.pusherSeating) == nil
+            ? defaults.integer(forKey: Key.seating)
+            : defaults.integer(forKey: Key.pusherSeating)
         lastSeenVersion = defaults.string(forKey: Key.lastSeenVersion) ?? ""
     }
 }

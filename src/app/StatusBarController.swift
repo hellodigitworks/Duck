@@ -42,7 +42,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// Blank items left of the line that carry the width the line cannot.
     private var pushers: [NSStatusItem] { Array(items.dropFirst(2)) }
     /// The line and the pushers, in the order they fill.
-    private var pushing: [NSStatusItem] { Array(items.dropFirst()) }
+    private var pushing: [NSStatusItem] {
+        items.dropFirst().filter { !strays.contains(ObjectIdentifier($0)) }
+    }
+    /// Pushers that landed right of the line. Widening one would push the mark, or an icon
+    /// the person is keeping, so they sit a hide out.
+    private var strays: Set<ObjectIdentifier> = []
 
     /// Small enough that macOS gives the room away rather than shuffling icons sideways.
     private static let rampStep: CGFloat = 100
@@ -78,11 +83,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         // them, so the mark and the line come back exactly where they were. A fresh seating
         // only on the first launch, or when the count of items has changed.
         let count = StatusBarController.pusherCount(for: NSScreen.screens)
-        var names = Seating.names(spacers: count, seating: preferences.seating)
+        var names = Seating.names(spacers: count, seating: preferences.seating, pushers: preferences.pusherSeating)
         let kept = preferences.seating > 0 && names.allSatisfy(Seating.isKnown)
         if !kept {
-            preferences.seating += 1
-            names = Seating.names(spacers: count, seating: preferences.seating)
+            names = StatusBarController.nextNames(spacers: count, preferences: preferences)
             Seating.claim(names, from: preferences.seat)
         }
         seatedNames = names
@@ -130,6 +134,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         names.enumerated().map { index, name in
             let item = NSStatusBar.system.statusItem(
                 withLength: index < 2 ? NSStatusItem.variableLength : 0)
+            item.autosaveName = name
+            return item
+        }
+    }
+
+    private static func makePushers(named names: [String]) -> [NSStatusItem] {
+        names.map { name in
+            let item = NSStatusBar.system.statusItem(withLength: 0)
             item.autosaveName = name
             return item
         }
@@ -207,8 +219,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         reseatWork?.cancel()
         preferences.seat = min(max(seat, Seating.range.lowerBound), Seating.range.upperBound)
         for item in items { NSStatusBar.system.removeStatusItem(item) }
-        preferences.seating += 1
-        let names = Seating.names(spacers: pushers.count, seating: preferences.seating)
+        let names = StatusBarController.nextNames(spacers: items.count - 1, preferences: preferences)
+        strays = []
         Seating.claim(names, from: preferences.seat)
         seatedNames = names
         items = StatusBarController.makeItems(named: names)
@@ -224,6 +236,105 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
         reseatWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
+    }
+
+    /// Names no item has had before, for a whole new seating.
+    private static func nextNames(spacers: Int, preferences: Preferences) -> [String] {
+        let next = max(preferences.seating, preferences.pusherSeating) + 1
+        preferences.seating = next
+        preferences.pusherSeating = next
+        return Seating.names(spacers: spacers, seating: next, pushers: next)
+    }
+
+    // MARK: - Pushers beside the line
+
+    /// True when no icon stands between the line and the pushers.
+    ///
+    /// A pusher only moves what is on its left, so an icon caught in between is moved by the
+    /// line alone, half a screen at most. On a MacBook that still lands it behind the notch.
+    /// A monitor has no notch, and the icon comes to rest in the middle of the bar. It gets
+    /// in there simply by being dragged to just left of the line.
+    private var pushersBesideLine: Bool {
+        guard let lineFrame = line.button?.window?.frame, lineFrame.origin.x > 0 else { return true }
+        return pushers.allSatisfy { pusher in
+            guard let frame = pusher.button?.window?.frame else { return true }
+            return abs(lineFrame.minX - frame.maxX) <= 2
+        }
+    }
+
+    private func findStrays() {
+        guard let lineFrame = line.button?.window?.frame else { return }
+        strays = Set(pushers.filter { ($0.button?.window?.frame.minX ?? 0) > lineFrame.minX + 2 }
+            .map(ObjectIdentifier.init))
+    }
+
+    /// When the search last came up empty, so it is not run again on every show.
+    private var searchFailedAt = Date.distantPast
+    private static let searchRest: TimeInterval = 600
+
+    private var pushersNeedSeating: Bool {
+        lineIsLeftOfMark && !pushersBesideLine && Date().timeIntervalSince(searchFailedAt) > Self.searchRest
+    }
+
+    /// Makes only the pushers again, right against the line. They are zero wide, so nothing
+    /// anyone can see moves, and the mark and the line are never touched.
+    private func seatPushersBesideLine() {
+        guard !reseating, !isCollapsed, !barSettling, pushersNeedSeating else { return }
+        Log.note("An icon is between the line and the pushers: \(layoutDescription())")
+        reseating = true
+        // Right whenever the line has not been dragged since it was made.
+        let slot = Seating.position(of: seatedNames[1]) ?? preferences.seat + Seating.gap
+        tryPushers(SlotSearch(firstGuess: slot + 0.01))
+    }
+
+    private func tryPushers(_ search: SlotSearch) {
+        makePushersAgain(at: search.slot)
+        afterPushersLand { [weak self] in
+            guard let self else { return }
+            if self.pushersBesideLine {
+                Log.note("Pushers back beside the line at \(search.slot), try \(search.tries): \(self.layoutDescription())")
+                self.finishSeatingPushers()
+                return
+            }
+            let lineX = self.line.button?.window?.frame.minX ?? 0
+            let pusherX = self.pushers.first?.button?.window?.frame.maxX ?? 0
+            var search = search
+            if search.next(after: pusherX > lineX ? .rightOfLine : .beyondIcons) {
+                self.tryPushers(search)
+                return
+            }
+            // No slot in between. Left of every icon the pushers at least do no harm.
+            Log.note("No slot beside the line after \(search.tries) tries: \(self.layoutDescription())")
+            self.searchFailedAt = Date()
+            self.makePushersAgain(at: search.high)
+            self.afterPushersLand { [weak self] in self?.finishSeatingPushers() }
+        }
+    }
+
+    private func afterPushersLand(_ then: @escaping () -> Void) {
+        let work = DispatchWorkItem(block: then)
+        reseatWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    private func finishSeatingPushers() {
+        reseating = false
+        findStrays()
+        Seating.forget(keeping: seatedNames)
+    }
+
+    private func makePushersAgain(at slot: Double) {
+        for pusher in pushers { NSStatusBar.system.removeStatusItem(pusher) }
+        preferences.pusherSeating = max(preferences.seating, preferences.pusherSeating) + 1
+        let names = Seating.pusherNames(spacers: items.count - 1, seating: preferences.pusherSeating)
+        for (index, name) in names.enumerated() {
+            Seating.claimOne(name, at: slot + 0.0001 * Double(index))
+        }
+        seatedNames = Array(seatedNames.prefix(2)) + names
+        strays = []
+        items = [mark, line] + StatusBarController.makePushers(named: names)
+        readWidthHolders()
+        for pusher in pushers { shrink(pusher) }
     }
 
     // MARK: - Geometry
@@ -328,6 +439,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let self, self.rampToken == token else { return }
             Log.note("Bar 1.5s later, \(self.isCollapsed ? "hidden" : "showing"): \(self.layoutDescription())")
+            self.seatPushersBesideLine()
         }
     }
 
@@ -469,6 +581,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         if isCollapsed { expand() } else { collapse() }
     }
 
+    private var shownAt = Date.distantPast
+
     /// A click that lands while the bar is settling is kept, not dropped.
     private var collapseRetry: DispatchWorkItem?
 
@@ -481,13 +595,26 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 Log.note("Not hiding: the line is not on the mark's left. \(layoutDescription())")
                 return
             }
-            guard attempt < 8 else {
+            guard reseating || attempt < 8 else {
                 Log.note("Not hiding: the menu bar did not settle. \(layoutDescription())")
                 return
             }
-            let work = DispatchWorkItem { [weak self] in self?.collapse(attempt: attempt + 1) }
+            let work = DispatchWorkItem { [weak self] in guard let self else { return }
+                // The search for a slot ends by itself, so waiting on it uses up no tries.
+                self.collapse(attempt: self.reseating ? max(1, attempt) : attempt + 1)
+            }
             collapseRetry = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+            return
+        }
+        // An icon dragged in since the bar was last looked at. Put right first, once: if it
+        // cannot be, the hide goes ahead all the same. Frames read straight after a show are
+        // stale, so a quick second click skips this.
+        if attempt == 0, Date().timeIntervalSince(shownAt) > 0.6, pushersNeedSeating {
+            seatPushersBesideLine()
+            let work = DispatchWorkItem { [weak self] in self?.collapse(attempt: 1) }
+            collapseRetry = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
             return
         }
         Log.note("Hiding: \(layoutDescription())")
@@ -501,6 +628,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         collapseRetry?.cancel()
         guard isCollapsed else { return }
         isCollapsed = false
+        shownAt = Date()
         applyLayout()
         scheduleAutoHideIfNeeded()
         Log.note("Showing: \(layoutDescription())")
@@ -666,6 +794,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             } else {
                 for pusher in self.pushers { self.shrink(pusher) }
                 self.applyTooltips()
+                self.seatPushersBesideLine()
                 self.scheduleAutoHideIfNeeded()
             }
         }

@@ -36,9 +36,15 @@ enum Seating {
     /// keeps the slot it gave that name and ignores anything asked for afterwards.
     static func name(_ role: String, seating: Int) -> String { "duck.\(role).s\(seating)" }
 
-    /// The names of a whole seating, mark first, in the order they must be made.
-    static func names(spacers: Int, seating: Int) -> [String] {
-        [name("mark", seating: seating)] + (0..<spacers).map { name("spacer\($0)", seating: seating) }
+    /// The names of a whole seating, mark first, in the order they must be made. The first
+    /// spacer is the line, the rest are the blank pushers, which count on their own.
+    static func names(spacers: Int, seating: Int, pushers: Int) -> [String] {
+        [name("mark", seating: seating), name("spacer0", seating: seating)]
+            + pusherNames(spacers: spacers, seating: pushers)
+    }
+
+    static func pusherNames(spacers: Int, seating: Int) -> [String] {
+        (1..<max(1, spacers)).map { name("spacer\($0)", seating: seating) }
     }
 
     /// Where the line stands: as far left as macOS will place a third-party item, so every

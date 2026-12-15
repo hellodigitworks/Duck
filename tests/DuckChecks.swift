@@ -22,6 +22,23 @@ func freshDefaults() -> (UserDefaults, String) {
     return (defaults, name)
 }
 
+// MARK: Slot search
+
+do {
+    // The line really stands at 180, the nearest icon at 181, whatever Duck asked for.
+    var search = SlotSearch(firstGuess: 50.11)
+    var found = false
+    while true {
+        if search.slot > 180, search.slot < 181 { found = true; break }
+        guard search.next(after: search.slot <= 180 ? .rightOfLine : .beyondIcons) else { break }
+    }
+    check(found, "finds the slot between the line and the nearest icon")
+
+    var none = SlotSearch(firstGuess: 50.11)
+    while none.next(after: none.slot <= 180 ? .rightOfLine : .beyondIcons) {}
+    check(none.tries <= SlotSearch.maxTries && none.high > 180, "gives up when there is no slot, left of the line")
+}
+
 // MARK: Settings
 
 do {
