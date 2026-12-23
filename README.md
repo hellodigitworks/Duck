@@ -123,7 +123,7 @@ zsh scripts/make-images.sh
 
 Every word in the app, on the page and on the stats page is set in Graphite Sans Medium,
 hdw's own font: `fonts/GraphiteSans-Medium.otf` for the app,
-`site/fonts/GraphiteSans-Medium.daac7e0a.woff2` for the page. The pictures keep the big "Duck"
+`site/fonts/GraphiteSans-Medium.86d3cd27.woff2` for the page. The pictures keep the big "Duck"
 wordmark in Exposure (`fonts/ExposureTrial-30.otf`, a trial licence). The Inter files and
 `scripts/make-fonts.py` are no longer used.
 
