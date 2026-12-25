@@ -3,6 +3,8 @@
 Every release of Duck, newest first.
 
 ## [Unreleased]
+### Changed
+- The picture that shows when a link is shared is new: the name alone, in the middle, so no chat app cuts it.
 
 ## [1.1.4] - 2026-12-15
 ### Fixed

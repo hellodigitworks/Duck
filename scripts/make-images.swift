@@ -7,7 +7,7 @@
 //   social.png   1280×640   GitHub's social preview (set once in the repo's settings)
 //   lab.jpg       600×375   the row on lab.hellodigitworks.com
 // site/images (the landing page):
-//   og.png       1200×630   the link preview
+//   (og.png, the link preview, is scripts/make-og.mjs)
 //   favicon-32.png, favicon.png, apple-touch-icon.png, icon-192.png, icon-512.png
 //
 // Words are set in Graphite Sans Medium, the face the app ships. The big "Duck" wordmark
@@ -238,7 +238,7 @@ save(canvas(1600, 300) { frame in
     bar(top: 200, label: "After", icons: staying, withMark: true, in: frame)
 }, docs.appendingPathComponent("menubar.png"))
 
-// Social card for GitHub, and the link preview for the landing page.
+// Social card for GitHub.
 func card(_ width: Int, _ height: Int, footer: String) -> NSBitmapImageRep {
     canvas(width, height) { frame in
         duck(at: NSPoint(x: 156, y: frame.height - 128), width: 112)
@@ -249,7 +249,6 @@ func card(_ width: Int, _ height: Int, footer: String) -> NSBitmapImageRep {
     }
 }
 save(card(1280, 640, footer: "github.com/hellodigitworks/Duck"), docs.appendingPathComponent("social.png"))
-save(card(1200, 630, footer: "duck.hellodigitworks.com  ·  free for the Mac"), site.appendingPathComponent("og.png"))
 
 // The lab row: the window alone, the same 600×375 as every other row.
 save(canvas(600, 375) { frame in
