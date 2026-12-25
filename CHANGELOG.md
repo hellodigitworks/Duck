@@ -3,6 +3,9 @@
 Every release of Duck, newest first.
 
 ## [Unreleased]
+### Added
+- Report a problem, on the site under the download button. If the page breaks by itself, hdw is told.
+
 ### Changed
 - The picture that shows when a link is shared is new: the name alone, in the middle, so no chat app cuts it.
 
