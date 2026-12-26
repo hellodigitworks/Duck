@@ -3,17 +3,20 @@
   <channel>
     <title>Duck updates</title>
     <item>
-      <title>Duck 1.1.4</title>
-      <pubDate>Tue, 15 Dec 2026 07:57:31 +0000</pubDate>
-      <sparkle:version>1.1.4</sparkle:version>
-      <sparkle:shortVersionString>1.1.4</sparkle:shortVersionString>
+      <title>Duck 1.2.0</title>
+      <pubDate>Sat, 26 Dec 2026 08:29:42 +0000</pubDate>
+      <sparkle:version>1.2.0</sparkle:version>
+      <sparkle:shortVersionString>1.2.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
       <description><![CDATA[
     <ul>
-      <li>On a monitor, icons you dragged just left of the line no longer end up in the middle of the menu bar when Duck hides them. They go out of sight, as they do on the MacBook.</li>
+      <li>Duck updates itself. A new version arrives within hours and installs while you are away from the Mac. Untick Update automatically in the window to turn that off.</li>
+      <li>Report a problem, on the site under the download button. If the page breaks by itself, hdw is told.</li>
+      <li>The picture that shows when a link is shared is new: the name alone, in the middle, so no chat app cuts it.</li>
+      <li>Duck has its own look again, in the window and on the site: Exposure for the name, Inter for the rest.</li>
     </ul>
       ]]></description>
-      <enclosure url="https://github.com/hellodigitworks/Duck/releases/download/v1.1.4/Duck.zip" length="3341119" type="application/octet-stream" sparkle:edSignature="SNQShPASdEOgMcVpuFS0VmvYaUWvHXq5nwtdeoPMcGHqon6UBHsHWvEiTCBx6in/erjW4EZAt3zqjqO05lqODQ==" />
+      <enclosure url="https://github.com/hellodigitworks/Duck/releases/download/v1.2.0/Duck.zip" length="3403382" type="application/octet-stream" sparkle:edSignature="3vgLMZBcettbHOn8xPZ6j0RVttCIrVRPdW/Ykb6dK3d+zj0et/EkF18i+auf7PG9ImTaauBJty/Knn43s1iZAw==" />
     </item>
   </channel>
 </rss>
