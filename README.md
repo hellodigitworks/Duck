@@ -67,9 +67,10 @@ macOS can always find it.
 **Show in Dock.** Off by default: Duck lives in the menu bar and nowhere else. Tick it and
 Duck also gets an icon in the Dock and a place in ⌘-Tab, the moment you tick it.
 
-**Updates.** Duck looks for a newer release once a day, and says so only when there is one.
-Choose Check for Updates from its menu to look right away. Say yes and it downloads the
-release, checks the signature, installs it and starts Duck again. Every release is signed
+**Updates.** Duck keeps itself up to date. It looks for a newer release every four hours,
+downloads it, checks the signature, and swaps itself over once the Mac has been left alone
+for two minutes. Untick Update automatically to stop that, or choose Check for Updates from
+its menu to look right away. Every release is signed
 with a key held on one Mac, so a file swapped anywhere along the way is refused. The
 downloading and installing is [Sparkle](https://sparkle-project.org), the library most Mac
 apps outside the App Store use for this.
@@ -124,8 +125,7 @@ zsh scripts/make-images.sh
 Inter is built from its open-licence source by
 `scripts/make-fonts.py`: small static files for the app, woff2 for the page. Exposure (205TF)
 is a licensed face and is copied in as it is: `fonts/ExposureTrial-30.otf` for the app,
-`site/fonts/exposure-30.otf` for the page. The file here is the trial; the licence is bought
-before a release ships it.
+`site/fonts/exposure-30.otf` for the page. hdw has permission to ship it.
 
 ## The landing page
 
@@ -147,7 +147,7 @@ inside `site/` is public.
 split and countries. Open it from the Mac by double-click. It is never deployed: `admin/`
 sits outside `site/`, which is the only folder that goes live.
 
-Duck itself sends nothing new. The site counts the daily update check every copy already
+Duck itself sends nothing new. The site counts the update checks every copy already
 makes (`functions/appcast.xml.js`) and saves GitHub's download totals once a day.
 Each Mac is a hash of its network address with a salt that is deleted the next day, so
 no address is kept and no Mac can be followed across days. The numbers live in a free
@@ -205,4 +205,3 @@ Cutting one, in order:
 The key that signs step 4 is in this Mac's keychain and nowhere else, so a release can only
 be cut here. Its public half sits in `scripts/make-app.sh` and goes into every build, which
 is how a copy of Duck knows the download it just fetched is really ours. Sign the zip after
-it is final: change the app and the signature stops matching.

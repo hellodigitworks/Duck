@@ -66,7 +66,7 @@ struct PreferencesView: View {
                 rule
                 row("Show in Dock") { Toggle(isOn: $preferences.showInDock) { EmptyView() } }
                 rule
-                row("Look for updates daily") { Toggle(isOn: updatesBinding) { EmptyView() } }
+                row("Update automatically") { Toggle(isOn: updatesBinding) { EmptyView() } }
                 checkNow
                 rule
                 row("Hide again automatically") { Toggle(isOn: $preferences.autoHide) { EmptyView() } }
@@ -172,7 +172,7 @@ struct PreferencesView: View {
         .padding(.vertical, 12)
     }
 
-    /// Under the daily switch: the same look, right now, whether the switch is on or off.
+    /// Under the updates switch: the same look, right now, whether the switch is on or off.
     private var checkNow: some View {
         Button("Check now") { updates.checkNow() }
             .buttonStyle(.plain)
@@ -186,8 +186,8 @@ struct PreferencesView: View {
 
     private var updatesBinding: Binding<Bool> {
         Binding(
-            get: { updates.looksDaily },
-            set: { wanted in updates.setLooksDaily(wanted) })
+            get: { updates.automatic },
+            set: { wanted in updates.setAutomatic(wanted) })
     }
 
     private var launchBinding: Binding<Bool> {

@@ -2,8 +2,9 @@
 
 Every release of Duck, newest first.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-26
 ### Added
+- Duck updates itself. A new version arrives within hours and installs while you are away from the Mac. Untick Update automatically in the window to turn that off.
 - Report a problem, on the site under the download button. If the page breaks by itself, hdw is told.
 
 ### Changed

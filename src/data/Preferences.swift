@@ -34,6 +34,7 @@ public final class Preferences: ObservableObject {
         public static let seating = "seating"
         public static let pusherSeating = "pusherSeating"
         public static let lastSeenVersion = "lastSeenVersion"
+        public static let updatedQuietly = "updatedQuietly"
     }
 
     /// The delays offered for hiding icons again, in seconds.
@@ -101,6 +102,12 @@ public final class Preferences: ObservableObject {
         didSet { defaults.set(lastSeenVersion, forKey: Key.lastSeenVersion) }
     }
 
+    /// Set just before Duck restarts itself into a new version, and cleared by the launch
+    /// that follows. That launch opens no window: nobody asked for one.
+    public var updatedQuietly: Bool {
+        didSet { defaults.set(updatedQuietly, forKey: Key.updatedQuietly) }
+    }
+
     /// True once Duck has been used rather than merely installed. Both of these are only
     /// ever written by a real hide, so together they separate someone updating from
     /// someone opening Duck for the first time.
@@ -147,5 +154,6 @@ public final class Preferences: ObservableObject {
             ? defaults.integer(forKey: Key.seating)
             : defaults.integer(forKey: Key.pusherSeating)
         lastSeenVersion = defaults.string(forKey: Key.lastSeenVersion) ?? ""
+        updatedQuietly = defaults.bool(forKey: Key.updatedQuietly)
     }
 }

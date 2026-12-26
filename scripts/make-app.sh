@@ -108,12 +108,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>https://duck.hellodigitworks.com/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>$PUBLIC_UPDATE_KEY</string>
-    <!-- Duck looks for a newer release once a day on its own, so nobody is asked for
-         permission to look on first launch. It still asks before it installs. -->
+    <!-- Duck looks for a newer release every four hours and installs it on its own, so
+         every copy moves to a new version on the same day. -->
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>SUScheduledCheckInterval</key>
-    <integer>86400</integer>
+    <integer>14400</integer>
+    <key>SUAutomaticallyUpdate</key>
+    <true/>
 </dict>
 </plist>
 PLIST

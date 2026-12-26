@@ -30,11 +30,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // The window shows itself until the user has hidden icons once. After that it is
         // a right-click away.
-        if !preferences.hasHiddenBefore {
+        // An update that installed itself opens nothing.
+        let quietly = preferences.updatedQuietly
+        preferences.updatedQuietly = false
+        if !preferences.hasHiddenBefore, !quietly {
             showPreferences(nil)
         }
 
-        showNotesAfterAnUpdate()
+        showNotesAfterAnUpdate(quietly: quietly)
     }
 
     /// The first launch on a new version, on an install that has been used, opens the
@@ -42,9 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// changes to an app someone has never seen says nothing to them.
     ///
     /// The site's button downloads Duck straight from the latest release, and Duck updates
-    /// itself after that, so nobody ever passes a release page. Without this, an update is
-    /// silent.
-    private func showNotesAfterAnUpdate() {
+    /// itself after that, so nobody ever passes a release page. After an update that
+    /// installed itself the notes wait, and are there the next time the window is opened.
+    private func showNotesAfterAnUpdate(quietly: Bool) {
         let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         let show = Preferences.shouldShowNotes(current: current,
                                                lastSeen: preferences.lastSeenVersion,
@@ -54,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Set before the window is asked for, so it opens already showing the notes rather
         // than sliding them in over a window that has only just appeared.
         ReleaseNotes.shared.showing = true
-        showPreferences(nil)
+        if !quietly { showPreferences(nil) }
     }
 
     /// Opening Duck again while it is running brings up the preferences window.
