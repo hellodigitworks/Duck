@@ -146,10 +146,10 @@
     }, function () { /* offline */ });
   }, true);
 
-  // Nothing to see, long after it loaded.
+  // Nothing to see long after it loaded, or only the app's name still waiting.
   function blank() {
     var b = document.body;
-    if (!b || document.hidden || b.innerText.trim()) return;
+    if (!b || document.hidden || b.innerText.trim().length > 12) return;
     var things = b.querySelectorAll('img,svg,canvas,video,iframe,input,button');
     for (var i = 0; i < things.length; i++) if (things[i].getClientRects().length) return;
     file('The page stayed blank', page());
