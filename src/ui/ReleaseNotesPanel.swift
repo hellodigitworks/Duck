@@ -33,7 +33,7 @@ struct ReleaseNotesPanel: View {
         HStack(spacing: 8) {
             Back(action: close)
             Text("What's new")
-                .brand(17)
+                .font(Type.serif(17))
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
@@ -73,16 +73,17 @@ struct ReleaseNotesPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(release.version)
-                    .brand(20)
+                    .font(Type.serif(20))
                 Spacer(minLength: 8)
                 Text(Self.day(release.date))
-                    .brand(12)
+                    .font(Type.sans(12))
+                    .monospacedDigit()
                     .foregroundStyle(Ink.muted)
             }
             ForEach(Array(release.sections.enumerated()), id: \.offset) { _, section in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(section.title)
-                        .brand(12.5)
+                        .font(Type.medium(12.5))
                         .foregroundStyle(Ink.muted)
                     ForEach(Array(section.items.enumerated()), id: \.offset) { _, item in
                         HStack(alignment: .top, spacing: 8) {
@@ -106,7 +107,7 @@ struct ReleaseNotesPanel: View {
             Text("No notes in this build.")
             Link("The changes are on GitHub",
                  destination: URL(string: "https://github.com/hellodigitworks/Duck/releases")!)
-                .brand(13)
+                .font(Type.sans(13))
                 .foregroundStyle(Ink.text)
                 .underline(true, color: Ink.edge)
                 .focusable(false)

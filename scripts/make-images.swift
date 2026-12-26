@@ -10,8 +10,7 @@
 //   (og.png, the link preview, is scripts/make-og.mjs)
 //   favicon-32.png, favicon.png, apple-touch-icon.png, icon-192.png, icon-512.png
 //
-// Words are set in Graphite Sans Medium, the face the app ships. The big "Duck" wordmark
-// stays in Exposure. Both are read straight from fonts/.
+// The fonts are the ones the app ships, read straight from fonts/.
 
 import AppKit
 
@@ -189,11 +188,11 @@ func tile(_ size: Int, transparent: Bool = false) -> NSBitmapImageRep {
 
 let serifBig = font("ExposureTrial--30", file: "ExposureTrial-30.otf", 150)
 let serifMid = font("ExposureTrial--30", file: "ExposureTrial-30.otf", 116)
-let sansBody = font("GraphiteSans-Medium", file: "GraphiteSans-Medium.otf", 36)
-let sansMid = font("GraphiteSans-Medium", file: "GraphiteSans-Medium.otf", 30)
-let sans = font("GraphiteSans-Medium", file: "GraphiteSans-Medium.otf", 22)
-let sansSmall = font("GraphiteSans-Medium", file: "GraphiteSans-Medium.otf", 18)
-let sansMedium = font("GraphiteSans-Medium", file: "GraphiteSans-Medium.otf", 22)
+let sansBody = font("Inter-Regular", file: "Inter-Regular.ttf", 36)
+let sansMid = font("Inter-Regular", file: "Inter-Regular.ttf", 30)
+let sans = font("Inter-Regular", file: "Inter-Regular.ttf", 22)
+let sansSmall = font("Inter-Regular", file: "Inter-Regular.ttf", 18)
+let sansMedium = font("Inter-Medium", file: "Inter-Medium.ttf", 22)
 
 let tagline = "Hide the menu bar icons you are not using right now."
 

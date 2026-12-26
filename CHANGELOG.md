@@ -8,6 +8,7 @@ Every release of Duck, newest first.
 
 ### Changed
 - The picture that shows when a link is shared is new: the name alone, in the middle, so no chat app cuts it.
+- Duck has its own look again, in the window and on the site: Exposure for the name, Inter for the rest.
 
 ## [1.1.4] - 2026-12-15
 ### Fixed
