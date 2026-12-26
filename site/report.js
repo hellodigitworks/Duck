@@ -1,4 +1,4 @@
-/* "Report a problem", and a quiet note to us when a page breaks.
+/* "Report a problem", and a quiet note to us when a page breaks or something in it fails.
    One file, the same in every app. The original lives in the hdwOS repository,
    supabase/functions/app-report/client/report.js. Change it there, then copy it.
 
@@ -11,6 +11,10 @@
    data-crashes  "send" files a crash by itself. "ask" sends nothing until the person
                  taps Report, for the apps that promise nothing leaves the device.
 
+   What it notices by itself: a crash, a save or load our server failed, a file of ours that
+   is missing, a page that stays blank, a button tapped three times with nothing happening.
+   The apps that ask first leave out the last one and the saves: they have no server.
+
    What a crash carries: the error's own words with anything quoted, emailed or numbered
    taken out, the file and line, the page's path, the kind of browser. Never what was typed. */
 (function () {
@@ -22,15 +26,16 @@
   var asks = tag.getAttribute('data-crashes') === 'ask';
   var hosts = (tag.getAttribute('data-live') || '').split(',').map(function (h) { return h.trim(); });
   var live = hosts.indexOf(location.hostname) > -1 && !navigator.webdriver;
-  var MAX = 5, sent = 0, seen = {}, asked = false;
+  var MAX = 8, sent = 0, seen = {}, asked = false;
   var send = window.fetch && window.fetch.bind(window);
 
   // An order number or a private code in the address stays out of the report.
-  function page() {
-    return location.pathname.split('/').map(function (s) {
-      return s.length > 24 || /\d{4,}/.test(s) ? '…' : s;
+  function safe(path) {
+    return path.split('/').map(function (s) {
+      return (s.length > 24 && !/\.[a-z0-9]{2,5}$/i.test(s)) || /\d{4,}/.test(s) || /[@+%]/.test(s) ? '…' : s;
     }).join('/').slice(0, 200);
   }
+  function page() { return safe(location.pathname); }
 
   function post(body) {
     body.app = app; body.version = tag.getAttribute('data-version') || ''; body.page = page();
@@ -75,8 +80,12 @@
     var raw = (name + ' ' + message).toLowerCase();
     for (var i = 0; i < NOISE.length; i++) if (raw.indexOf(NOISE[i]) > -1) return;
     if (!place) return;
-    var where = place.replace(location.origin, '').replace(/\?[^:]*/, '');
-    var text = 'The page broke: ' + (clean(message) || name || 'no message') + ' (' + where.slice(0, 120) + ', ' + browser() + ')';
+    file('The page broke: ' + (clean(message) || name || 'no message'), place.replace(location.origin, '').replace(/\?[^:]*/, ''));
+  }
+
+  // The same thing is told once a visit. The inbox counts the rest.
+  function file(what, where) {
+    var text = what + ' (' + where.slice(0, 120) + ', ' + browser() + ')';
     if (seen[text] || sent >= MAX) return;
     seen[text] = 1; sent++;
     api.last = text;
@@ -93,6 +102,111 @@
     var r = e.reason;
     if (r && r.stack) crash(r.name || '', r.message, placeIn(r.stack));
   });
+
+  /* ---- things that fail without a crash ---- */
+  // Ours: this address, its sister addresses, and our database.
+  function ours(host) {
+    var end = location.hostname.split('.').slice(-2).join('.');
+    return host === location.hostname || /\.supabase\.co$/.test(host)
+      || (end !== 'pages.dev' && end.indexOf('.') > 0 && (host === end || host.slice(-end.length - 1) === '.' + end));
+  }
+  var calls = 0, opened = 0;
+
+  // A save or load our server failed. The page gets the very same answer, untouched: this only looks.
+  // A wrong password, a refused code or a form sent back with a reason is the app working.
+  function failed(url, method, status) {
+    var db = /\.supabase\.co$/.test(url.hostname);
+    if (!ours(url.hostname) || url.pathname.indexOf('/auth/v1/') === 0 || url.href.indexOf(DOOR) === 0) return;
+    if (status >= 500 || (db && (status === 400 || status === 404 || status === 409)) || (!db && status === 405)) {
+      file('Did not work: ' + method + ' ' + safe(url.pathname) + ' answered ' + status, page());
+    }
+  }
+  if (send && !asks) {
+    window.fetch = function (input, init) {
+      calls++;
+      var out = send(input, init);
+      try {
+        var url = new URL(typeof input === 'string' ? input : (input && input.url) || String(input), location.href);
+        var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+        out.then(function (res) { if (!res.ok && res.status) failed(url, method, res.status); }, function () { /* offline: the page says so itself */ });
+      } catch (e) { /* an address we cannot read is the page's own business */ }
+      return out;
+    };
+  }
+
+  // A picture, script or style of ours that is gone. Asked for again first, so a dropped line is not a fault.
+  window.addEventListener('error', function (e) {
+    var el = e.target, src = el && el !== window && (el.currentSrc || el.src || el.href);
+    if (!src || typeof src !== 'string' || !send || navigator.onLine === false) return;
+    var url;
+    try { url = new URL(src, location.href); } catch (_) { return; }
+    if (url.origin !== location.origin) return;
+    send(url.href, { method: 'HEAD', cache: 'no-store' }).then(function (res) {
+      if (res.status === 404 || res.status === 410 || res.status >= 500) file('A file is missing: ' + safe(url.pathname) + ' answered ' + res.status, page());
+    }, function () { /* offline */ });
+  }, true);
+
+  // Nothing to see long after it loaded, or only the app's name still waiting.
+  function blank() {
+    var b = document.body;
+    if (!b || document.hidden || b.innerText.trim().length > 12) return;
+    var things = b.querySelectorAll('img,svg,canvas,video,iframe,input,button');
+    for (var i = 0; i < things.length; i++) if (things[i].getClientRects().length) return;
+    file('The page stayed blank', page());
+  }
+  window.addEventListener('load', function () { setTimeout(blank, 8000); });
+
+  // A button tapped three times with nothing happening. Told by its name in the code, never by its
+  // words, which can be a guest's or an order's. The doubt goes to the button: a new tab, a file or
+  // date picker, a share sheet, a scroll or any change on the page counts as an answer.
+  function button(el) {
+    for (var n = el, i = 0; n && n !== document && i < 5; n = n.parentElement, i++) {
+      if (!n.matches) return null;
+      if (n.matches('a[href]:not([href^="#"]),label,select,input:not([type=button]):not([type=submit]),[aria-selected=true],[aria-current]:not([aria-current=false]),.active')) return null;
+      if (n.matches('button,summary,[role=button],input')) return n;
+    }
+    return null;
+  }
+  function called(el) {
+    var s = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '');
+    if (typeof el.className === 'string' && el.className.trim()) s += '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.');
+    for (var i = 0; i < el.attributes.length; i++) if (el.attributes[i].name.indexOf('data-') === 0) s += ' ' + el.attributes[i].name;
+    return s.replace(/\d{4,}/g, '…').slice(0, 120);
+  }
+  function counts(owner, name) {
+    var real = owner && owner[name];
+    if (typeof real === 'function') try { owner[name] = function () { opened++; return real.apply(this, arguments); }; } catch (e) { /* locked by the browser */ }
+  }
+  if (!asks) {
+    counts(window, 'open'); counts(window, 'print'); counts(navigator, 'share');
+    counts(window.HTMLInputElement && HTMLInputElement.prototype, 'showPicker');
+    counts(navigator.clipboard, 'writeText');
+    var taps = new WeakMap();
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.type === 'file') opened++;
+      var el = button(e.target);
+      if (!el || document.hidden) return;
+      var t = taps.get(el);
+      if (t) { t.n++; clearTimeout(t.end); }
+      else {
+        t = { n: 1, moved: false, calls: calls, opened: opened };
+        t.look = new MutationObserver(function () { t.moved = true; });
+        t.look.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
+        t.went = function () { t.moved = true; };
+        ['scroll', 'focusin', 'play'].forEach(function (k) { document.addEventListener(k, t.went, true); });
+        ['beforeunload', 'hashchange', 'popstate', 'blur'].forEach(function (k) { window.addEventListener(k, t.went); });
+        taps.set(el, t);
+      }
+      t.end = setTimeout(function () {
+        t.look.disconnect(); taps.delete(el);
+        ['scroll', 'focusin', 'play'].forEach(function (k) { document.removeEventListener(k, t.went, true); });
+        ['beforeunload', 'hashchange', 'popstate', 'blur'].forEach(function (k) { window.removeEventListener(k, t.went); });
+        if (t.n >= 3 && !t.moved && calls === t.calls && opened === t.opened && !document.hidden && el.isConnected) {
+          file('A button did nothing, tapped ' + (t.n > 5 ? 'many' : 'a few') + ' times: ' + called(el), page());
+        }
+      }, 3000);
+    }, true);
+  }
 
   /* ---- the box ---- */
   var CSS = ':host{all:initial;font-family:inherit}'
