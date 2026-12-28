@@ -4,7 +4,8 @@ Every release of Duck, newest first.
 
 ## [1.3.0] - 2026-12-28
 ### Added
-- Duck's mark turns orange while an update is ready. Right-click it to install straight away, or leave it and Duck installs by itself while you are away.
+- Duck's mark turns orange when there is an update. Right-click it to install, or leave it and Duck installs by itself while you are away.
+- With Update automatically off, Duck still looks for a new version and turns orange, but downloads and installs nothing until you ask.
 
 ### Fixed
 - The hint under Duck's mark no longer gets stuck on screen, over the window below. It shows when you rest the pointer on the mark and closes when you move away or click.

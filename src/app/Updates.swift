@@ -10,6 +10,9 @@ import Sparkle
 /// itself for the new version once the Mac has been left alone for a couple of minutes.
 /// Duck is never quit in normal use, so waiting for that, as Sparkle does by default,
 /// would leave people on an old version for days.
+///
+/// With the switch off nothing is downloaded or installed, but Duck still looks, so the mark
+/// can turn orange and the person can choose when.
 final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
     static let shared = Updates()
 
@@ -22,8 +25,12 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
     private var install: (() -> Void)?
     private var waiting: Timer?
 
-    /// The version that is downloaded and waiting to go in, or nil.
-    @Published private(set) var ready: String?
+    /// How often Duck looks while the switch is off. Sparkle keeps its own time while it is on.
+    private static let lookEvery: TimeInterval = 4 * 60 * 60
+    private var looking: Timer?
+
+    /// The newer version there is to have, downloaded or not, or nil. Turns the mark orange.
+    @Published private(set) var available: String?
 
     /// The switch in the window. Sparkle keeps the real answer, so this mirrors it rather
     /// than saving a second copy that could drift out of step.
@@ -39,6 +46,7 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
             controller.updater.automaticallyDownloadsUpdates = true
         }
         automatic = controller.updater.automaticallyChecksForUpdates
+        lookWhileOff()
     }
 
     /// Reads the answer back out of Sparkle rather than trusting the request, so the switch
@@ -46,6 +54,35 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
     func setAutomatic(_ wanted: Bool) {
         controller.updater.automaticallyChecksForUpdates = wanted
         automatic = controller.updater.automaticallyChecksForUpdates
+        lookWhileOff()
+    }
+
+    /// Only asks whether there is a newer version. Downloads nothing and opens nothing.
+    private func lookWhileOff() {
+        looking?.invalidate()
+        looking = nil
+        guard !automatic else { return }
+        // A moment after launch, once Sparkle has finished starting.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.look() }
+        looking = Timer.scheduledTimer(withTimeInterval: Self.lookEvery, repeats: true) { [weak self] _ in
+            self?.look()
+        }
+    }
+
+    private func look() {
+        guard !automatic, install == nil else { return }
+        controller.updater.checkForUpdateInformation()
+    }
+
+    // MARK: - Is there one
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        available = item.displayVersionString
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        // One already downloaded still stands.
+        if install == nil { available = nil }
     }
 
     /// Looks now and says so either way, unlike the quiet look, which never speaks. Duck has
@@ -67,7 +104,7 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
                  immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
         Log.note("Update \(item.displayVersionString) is ready, waiting for a quiet moment")
         install = immediateInstallHandler
-        ready = item.displayVersionString
+        available = item.displayVersionString
         waiting?.invalidate()
         waiting = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.installIfQuiet()

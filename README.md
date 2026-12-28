@@ -69,9 +69,9 @@ Duck also gets an icon in the Dock and a place in ⌘-Tab, the moment you tick i
 
 **Updates.** Duck keeps itself up to date. It looks for a newer release every four hours,
 downloads it, checks the signature, and swaps itself over once the Mac has been left alone
-for two minutes. Untick Update automatically to stop that, or choose Check for Updates from
-its menu to look right away. While an update is waiting the mark is orange, and the menu
-installs it at once. Every release is signed
+for two minutes. Untick Update automatically and it still looks, but installs nothing until
+you say so. Choose Check for Updates from its menu to look right away. While there is an
+update the mark is orange, and the menu installs it. Every release is signed
 with a key held on one Mac, so a file swapped anywhere along the way is refused. The
 downloading and installing is [Sparkle](https://sparkle-project.org), the library most Mac
 apps outside the App Store use for this.

@@ -71,10 +71,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     var openPreferences: (() -> Void)?
 
-    /// The version waiting to go in. While there is one the mark is orange.
-    var updateReady: String? {
+    /// The newer version there is to have. While there is one the mark is orange.
+    var updateAvailable: String? {
         didSet {
-            guard updateReady != oldValue else { return }
+            guard updateAvailable != oldValue else { return }
             mark.button?.image = markImage()
             describeItems()
         }
@@ -416,7 +416,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private var markHint: String {
-        if let updateReady { return "Duck \(updateReady) is ready. Right-click to install it." }
+        if let updateAvailable { return "Duck \(updateAvailable) is here. Right-click to install it." }
         return lineIsMisplaced
             ? "Drag the line back to the left of Duck to hide icons again. Right-click for options."
             : "Click to hide or show the icons left of the line. Right-click for options."
@@ -540,7 +540,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     // MARK: - The mark
 
     private func markImage(style: MarkStyle? = nil) -> NSImage {
-        Mark.image(style: style ?? preferences.markStyle, fraction: markFraction, updateReady: updateReady != nil)
+        Mark.image(style: style ?? preferences.markStyle, fraction: markFraction, orange: updateAvailable != nil)
     }
 
     /// Turns the plus into an ✕, or back: 45 degrees in a fifth of a second. Called on
@@ -953,7 +953,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.item(withTag: MenuTag.misplacedRule.rawValue)?.isHidden = !misplaced
         menu.item(withTag: MenuTag.showHide.rawValue)?.title = isCollapsed ? "Show hidden icons" : "Hide icons"
         menu.item(withTag: MenuTag.autoHide.rawValue)?.state = preferences.autoHide ? .on : .off
-        menu.item(withTag: MenuTag.update.rawValue)?.title = updateReady.map { "Install Duck \($0)" } ?? "Check for Updates…"
+        menu.item(withTag: MenuTag.update.rawValue)?.title = updateAvailable.map { "Install Duck \($0)" } ?? "Check for Updates…"
     }
 
     func menuDidClose(_ menu: NSMenu) {

@@ -22,12 +22,12 @@ enum Mark {
 
     /// Frames from hidden (0) to showing (1), one set per look, drawn the first time asked.
     private static var frames: [MarkStyle: [NSImage]] = [:]
-    /// The same frames in Duck's orange, for while an update is ready.
+    /// The same frames in Duck's orange, for while there is an update.
     private static var orangeFrames: [MarkStyle: [NSImage]] = [:]
-    private static let orange = NSColor(srgbRed: 1, green: 0.18, blue: 0, alpha: 1)
+    private static let updateColor = NSColor(srgbRed: 1, green: 0.18, blue: 0, alpha: 1)
 
-    static func image(style: MarkStyle, fraction: CGFloat, updateReady: Bool = false) -> NSImage {
-        let set = updateReady ? orangeFrames(for: style) : frames(for: style)
+    static func image(style: MarkStyle, fraction: CGFloat, orange: Bool = false) -> NSImage {
+        let set = orange ? orangeFrames(for: style) : frames(for: style)
         let clamped = min(max(fraction, 0), 1)
         return set[Int((clamped * CGFloat(set.count - 1)).rounded())]
     }
@@ -41,7 +41,7 @@ enum Mark {
 
     private static func orangeFrames(for style: MarkStyle) -> [NSImage] {
         if let set = orangeFrames[style] { return set }
-        let set = (0..<steps).map { draw(style: style, fraction: CGFloat($0) / CGFloat(steps - 1), color: orange) }
+        let set = (0..<steps).map { draw(style: style, fraction: CGFloat($0) / CGFloat(steps - 1), color: updateColor) }
         orangeFrames[style] = set
         return set
     }
