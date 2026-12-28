@@ -401,15 +401,20 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             pusher.button?.target = nil
             pusher.button?.action = nil
         }
-        applyTooltips()
+        describeItems()
         applyLayout()
     }
 
-    private func applyTooltips() {
-        mark.button?.toolTip = lineIsMisplaced
+    /// Says what each item is to VoiceOver, and never through a hover tooltip: on macOS 27.2
+    /// a menu bar tooltip can stay on screen after the pointer has left, over whatever window
+    /// is below. Several apps have it: https://developer.apple.com/forums/thread/856187
+    private func describeItems() {
+        mark.button?.setAccessibilityLabel("Duck")
+        mark.button?.setAccessibilityHelp(lineIsMisplaced
             ? "Drag the line back to the left of Duck to hide icons again. Right-click for options."
-            : "Click to hide or show the icons left of the line. Right-click for options."
-        line.button?.toolTip = "Icons left of this line hide. Hold ⌘ and drag icons across it."
+            : "Click to hide or show the icons left of the line. Right-click for options.")
+        line.button?.setAccessibilityLabel("Duck's line")
+        line.button?.setAccessibilityHelp("Icons left of this line hide. Hold ⌘ and drag icons across it.")
     }
 
     /// Sets every item's width and picture from the current state.
@@ -590,7 +595,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         collapseRetry?.cancel()
         guard !isCollapsed else { return }
         guard !reseating, !barSettling, Date().timeIntervalSince(seatedAt) > 1.0, lineIsLeftOfMark else {
-            applyTooltips()
+            describeItems()
             if lineIsMisplaced {
                 Log.note("Not hiding: the line is not on the mark's left. \(layoutDescription())")
                 return
@@ -643,7 +648,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             if self.reseating || self.barSettling {
                 self.prepareAfterLaunch(attempt: attempt)
             } else if self.markFrame != nil {
-                self.applyTooltips()
+                self.describeItems()
                 if AutoHideSchedule.shouldScheduleAfterLaunch(
                     hasHiddenBefore: self.preferences.hasHiddenBefore,
                     autoHideEnabled: self.preferences.autoHide) {
@@ -793,7 +798,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 self.grow(token: self.rampToken, from: self.pushedTotal)
             } else {
                 for pusher in self.pushers { self.shrink(pusher) }
-                self.applyTooltips()
+                self.describeItems()
                 self.seatPushersBesideLine()
                 self.scheduleAutoHideIfNeeded()
             }

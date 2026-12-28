@@ -2,6 +2,10 @@
 
 Every release of Duck, newest first.
 
+## [1.2.1] - 2026-12-28
+### Fixed
+- Duck's hint no longer gets stuck on screen, over the window below the menu bar. macOS 27.2 can leave a menu bar hint up after the pointer has moved away, so Duck no longer shows one.
+
 ## [1.2.0] - 2026-12-26
 ### Added
 - Duck updates itself. A new version arrives within hours and installs while you are away from the Mac. Untick Update automatically in the window to turn that off.
