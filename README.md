@@ -189,6 +189,11 @@ so it is never typed twice.
 Bump on finished work, never on every edit. Every bump gets an entry in
 `CHANGELOG.md`, newest at the top.
 
+Write notes the way Wispr Flow, Claude and Raycast do. One short line each, about ten words at most,
+saying what someone can do now or what got fixed: "Open several folders as one shoot." "Updated share image."
+No reasons, no how it works, no font names, nothing about hdw. If nobody would notice the change, write
+"Bug fixes and improvements." and stop there.
+
 `scripts/make-app.sh` reads it into the app's Info.plist. `CHANGELOG.md` is copied into the
 bundle, so the What's new panel in the window reads the same file the release was
 cut from.

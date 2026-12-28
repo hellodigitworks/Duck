@@ -10,9 +10,8 @@
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
       <description><![CDATA[
     <ul>
-      <li>Duck's mark turns orange when there is an update. Right-click it to install, or leave it and Duck installs by itself while you are away.</li>
-      <li>With Update automatically off, Duck still looks for a new version and turns orange, but downloads and installs nothing until you ask.</li>
-      <li>The hint under Duck's mark no longer gets stuck on screen, over the window below. It shows when you rest the pointer on the mark and closes when you move away or click.</li>
+      <li>Duck turns orange when there is an update.</li>
+      <li>The hint no longer gets stuck on screen.</li>
     </ul>
       ]]></description>
       <enclosure url="https://github.com/hellodigitworks/Duck/releases/download/v1.3.0/Duck.zip" length="3411790" type="application/octet-stream" sparkle:edSignature="HM15gC70sQSLOCIa+nHbj8gpKhFG6nosR906mAhqiW8/Ds23jLDoJq16QEQ82hy1w8CxOl+pKQF9Ls0Pt3l+DQ==" />
