@@ -999,8 +999,6 @@ final class ControlCenterMenuBarHider {
     private enum LogProof: String {
         case unregister = "FallbackUnregisterProvenOS"
         case preferenceChange = "FallbackPreferenceChangeProvenOS"
-        /// The icon's snapshot scenes, which MenuBarAgent registers when it draws the icon.
-        case snapshot = "FallbackSnapshotProvenOS"
 
         var isProven: Bool {
             UserDefaults.standard.string(forKey: rawValue) == ProcessInfo.processInfo.operatingSystemVersionString
@@ -1170,9 +1168,10 @@ final class ControlCenterMenuBarHider {
                     Self.log.debug("Fallback flip skipped: no icon expected")
                 } else if isWaiting {
                     Self.log.debug("Fallback flip skipped: waiting for the next icon")
-                } else if !manual, signals?.isStreamReady == true, LogProof.snapshot.isProven,
-                          Date().timeIntervalSince(interceptor.caughtAt) < 15, signals?.isIconDrawn == false {
+                } else if !manual, trigger != .agentRestart,
+                          signals?.isStillUndrawn(caughtAt: interceptor.caughtAt) == true {
                     // The icon that asked for this flip was caught before it was drawn. A flip would draw it.
+                    // If it is drawn after all, its snapshot scene asks for a flip of its own.
                     caught = true
                     outcome = .removed
                 } else if trigger == .expected, Date().timeIntervalSince(appliedAt) < 10,
@@ -1182,7 +1181,6 @@ final class ControlCenterMenuBarHider {
                 } else if let flip = self?.flipWatchingLog(session: startedSession, domain: domain, target: target,
                                                            signals: signals) {
                     disallowedAt = flip.disallowedAt
-                    if flip.removed && flip.sawSnapshot { LogProof.snapshot.note() }
                     // A guess that removed nothing isn't a failure, unless an app was recorded meanwhile.
                     let iconExpected = evidence == .expected || flip.sawSnapshot || hasActiveClient()
                     outcome = Self.fallbackOutcome(

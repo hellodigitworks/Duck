@@ -167,6 +167,18 @@ do {
         DetectedClient(id: "new", displayName: "New", isLiveActivityHidden: false),
     ]
     check(Badge.newApps(in: apps, known: ["known"], own: "duck") == [BadgeApp(id: "new", name: "New")], "only an app Duck does not know counts as new")
+    let scene = "MenuBarAgent[657:1] Registered new scene: com.apple.accessibility.AXVisualSupportAgent com.apple.appkit.status-items:FD6BA73D-0000-0000-0000-000000000000"
+    let signals = WakeSignals()
+    check(!signals.isStillUndrawn(caughtAt: .distantPast), "with no icon caught there is nothing to leave alone")
+    signals.markStreamReady()
+    let caught = Date()
+    _ = signals.observe(" " + scene + "-Variant[Presentation]")
+    check(signals.isStillUndrawn(caughtAt: caught), "an icon caught in time is left alone, so it never slides in")
+    _ = signals.observe(" " + scene + "-ActiveSnapshot-116-1")
+    check(!signals.isStillUndrawn(caughtAt: caught), "an icon macOS did draw is still removed")
+    signals.markStreamStopped()
+    signals.markStreamReady()
+    check(!signals.isStillUndrawn(caughtAt: caught), "a break in the log means Duck checks again")
     check(Badge.isHelper("com.maker.app.helper", of: ["com.maker.app"]), "a known app's helper is known too")
     check(!Badge.isHelper("com.maker.apple", of: ["com.maker.app"]), "another app with a longer name is not a helper")
     check(!Badge.isHelper("com.maker.other", of: ["com.maker"]), "a maker's name alone covers no apps")

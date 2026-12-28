@@ -32,6 +32,12 @@ final class WakeSignals: Sendable {
         lastSnapshotRegistration.withLock { $0.date } > lastUnregister.withLock { $0 }
     }
 
+    /// Whether an icon caught at `date` never made it into the menu bar. False if anything logged since
+    /// then could have been missed.
+    func isStillUndrawn(caughtAt date: Date) -> Bool {
+        date > .distantPast && stayedAttached(since: date) && !isIconDrawn
+    }
+
     /// Only use an outstanding snapshot from this stream. A reconnect could have missed its removal.
     var hasOutstandingSnapshot: Bool {
         let snapshot = lastSnapshotRegistration.withLock { $0.date }
