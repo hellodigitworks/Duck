@@ -22,9 +22,12 @@ enum Mark {
 
     /// Frames from hidden (0) to showing (1), one set per look, drawn the first time asked.
     private static var frames: [MarkStyle: [NSImage]] = [:]
+    /// The same frames in Duck's orange, for while there is an update.
+    private static var orangeFrames: [MarkStyle: [NSImage]] = [:]
+    private static let updateColor = NSColor(srgbRed: 1, green: 0.18, blue: 0, alpha: 1)
 
-    static func image(style: MarkStyle, fraction: CGFloat) -> NSImage {
-        let set = frames(for: style)
+    static func image(style: MarkStyle, fraction: CGFloat, orange: Bool = false) -> NSImage {
+        let set = orange ? orangeFrames(for: style) : frames(for: style)
         let clamped = min(max(fraction, 0), 1)
         return set[Int((clamped * CGFloat(set.count - 1)).rounded())]
     }
@@ -36,21 +39,28 @@ enum Mark {
         return set
     }
 
-    private static func draw(style: MarkStyle, fraction: CGFloat) -> NSImage {
+    private static func orangeFrames(for style: MarkStyle) -> [NSImage] {
+        if let set = orangeFrames[style] { return set }
+        let set = (0..<steps).map { draw(style: style, fraction: CGFloat($0) / CGFloat(steps - 1), color: updateColor) }
+        orangeFrames[style] = set
+        return set
+    }
+
+    /// No colour draws a template, which the menu bar tints for light and dark on its own.
+    private static func draw(style: MarkStyle, fraction: CGFloat, color: NSColor? = nil) -> NSImage {
         let image = NSImage(size: NSSize(width: box, height: box), flipped: false) { rect in
             let center = CGPoint(x: rect.midX, y: rect.midY)
-            NSColor.black.set()
+            (color ?? .black).set()
             switch style {
             case .plus: plus(at: center, fraction: fraction)
             case .chevron: chevron(at: center, fraction: fraction)
-            case .dot: dot(at: center, fraction: fraction)
+            case .dot: dot(at: center, fraction: fraction, color: color ?? .black)
             case .line: line(at: center, fraction: fraction)
             case .corner: corner(at: center, fraction: fraction)
             }
             return true
         }
-        // Template: the menu bar tints it for light and dark on its own.
-        image.isTemplate = true
+        image.isTemplate = color == nil
         return image
     }
 
@@ -114,12 +124,12 @@ enum Mark {
     }
 
     /// A filled dot at 0 that empties into a ring by 1.
-    private static func dot(at center: CGPoint, fraction: CGFloat) {
+    private static func dot(at center: CGPoint, fraction: CGFloat, color: NSColor) {
         let radius: CGFloat = 5
         let ring = NSBezierPath(ovalIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         ring.lineWidth = stroke
         ring.stroke()
-        NSColor.black.withAlphaComponent(1 - fraction).setFill()
+        color.withAlphaComponent(1 - fraction).setFill()
         ring.fill()
     }
 

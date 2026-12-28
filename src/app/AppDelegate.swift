@@ -23,6 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         statusBar.openPreferences = { [weak self] in self?.showPreferences(nil) }
         self.statusBar = statusBar
+        updates.$available
+            .receive(on: DispatchQueue.main)
+            .sink { [weak statusBar] version in statusBar?.updateAvailable = version }
+            .store(in: &cancellables)
 
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(handleToggleNotification),

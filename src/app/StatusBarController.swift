@@ -71,6 +71,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     var openPreferences: (() -> Void)?
 
+    /// The newer version there is to have. While there is one the mark is orange.
+    var updateAvailable: String? {
+        didSet {
+            guard updateAvailable != oldValue else { return }
+            mark.button?.image = markImage()
+            describeItems()
+        }
+    }
+
     private enum MenuTag: Int {
         case showHide = 1, autoHide, update, misplaced, misplacedRule
     }
@@ -401,15 +410,50 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             pusher.button?.target = nil
             pusher.button?.action = nil
         }
-        applyTooltips()
+        makeHints()
+        describeItems()
         applyLayout()
     }
 
-    private func applyTooltips() {
-        mark.button?.toolTip = lineIsMisplaced
+    private var markHint: String {
+        if let updateAvailable { return "Duck \(updateAvailable) is here. Right-click to install it." }
+        return lineIsMisplaced
             ? "Drag the line back to the left of Duck to hide icons again. Right-click for options."
             : "Click to hide or show the icons left of the line. Right-click for options."
-        line.button?.toolTip = "Icons left of this line hide. Hold ⌘ and drag icons across it."
+    }
+    private static let lineHint = "Icons left of this line hide. Hold ⌘ and drag icons across it."
+
+    /// The hints on the mark and the line. Made again whenever the items are.
+    private var hints: [Hint] = []
+
+    private func makeHints() {
+        hints.forEach { $0.close() }
+        hints = []
+        if let button = mark.button {
+            hints.append(Hint(on: button) { [weak self] in self?.markHint })
+        }
+        if let button = line.button {
+            // While the icons are hidden the line is a wide blank, with nothing to explain. As
+            // it narrows again macOS can say the pointer is on it when it is on the mark.
+            hints.append(Hint(on: button) { [weak self] in
+                guard let self, !self.isCollapsed, !self.pointerIsOnMark else { return nil }
+                return Self.lineHint
+            })
+        }
+    }
+
+    private var pointerIsOnMark: Bool {
+        guard let markFrame else { return false }
+        // This check counts the very top row of the screen, where a pushed-up pointer rests.
+        return NSMouseInRect(NSEvent.mouseLocation, markFrame, false)
+    }
+
+    /// Says what each item is to VoiceOver. The hint on hover is Duck's own, see `Hint`.
+    private func describeItems() {
+        mark.button?.setAccessibilityLabel("Duck")
+        mark.button?.setAccessibilityHelp(markHint)
+        line.button?.setAccessibilityLabel("Duck's line")
+        line.button?.setAccessibilityHelp(Self.lineHint)
     }
 
     /// Sets every item's width and picture from the current state.
@@ -504,7 +548,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     // MARK: - The mark
 
     private func markImage(style: MarkStyle? = nil) -> NSImage {
-        Mark.image(style: style ?? preferences.markStyle, fraction: markFraction)
+        Mark.image(style: style ?? preferences.markStyle, fraction: markFraction, orange: updateAvailable != nil)
     }
 
     /// Turns the plus into an ✕, or back: 45 degrees in a fifth of a second. Called on
@@ -590,7 +634,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         collapseRetry?.cancel()
         guard !isCollapsed else { return }
         guard !reseating, !barSettling, Date().timeIntervalSince(seatedAt) > 1.0, lineIsLeftOfMark else {
-            applyTooltips()
+            describeItems()
             if lineIsMisplaced {
                 Log.note("Not hiding: the line is not on the mark's left. \(layoutDescription())")
                 return
@@ -643,7 +687,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             if self.reseating || self.barSettling {
                 self.prepareAfterLaunch(attempt: attempt)
             } else if self.markFrame != nil {
-                self.applyTooltips()
+                self.describeItems()
                 if AutoHideSchedule.shouldScheduleAfterLaunch(
                     hasHiddenBefore: self.preferences.hasHiddenBefore,
                     autoHideEnabled: self.preferences.autoHide) {
@@ -793,7 +837,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 self.grow(token: self.rampToken, from: self.pushedTotal)
             } else {
                 for pusher in self.pushers { self.shrink(pusher) }
-                self.applyTooltips()
+                self.describeItems()
                 self.seatPushersBesideLine()
                 self.scheduleAutoHideIfNeeded()
             }
@@ -917,6 +961,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.item(withTag: MenuTag.misplacedRule.rawValue)?.isHidden = !misplaced
         menu.item(withTag: MenuTag.showHide.rawValue)?.title = isCollapsed ? "Show hidden icons" : "Hide icons"
         menu.item(withTag: MenuTag.autoHide.rawValue)?.state = preferences.autoHide ? .on : .off
+        menu.item(withTag: MenuTag.update.rawValue)?.title = updateAvailable.map { "Install Duck \($0)" } ?? "Check for Updates…"
     }
 
     func menuDidClose(_ menu: NSMenu) {
