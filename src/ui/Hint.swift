@@ -28,9 +28,14 @@ final class Hint: NSObject {
         self.button = button
         self.text = text
         super.init()
+        track()
+    }
+
+    private func track() {
+        if let area { button?.removeTrackingArea(area) }
         let area = NSTrackingArea(
             rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
-        button.addTrackingArea(area)
+        button?.addTrackingArea(area)
         self.area = area
     }
 
@@ -86,6 +91,9 @@ final class Hint: NSObject {
               let screen = NSScreen.screens.first(where: { NSMouseInRect(anchor, $0.frame, false) })
         else {
             close()
+            // macOS may still count the pointer as on the item, and would then keep quiet the
+            // next time it really arrives. Starting over clears that.
+            track()
             return
         }
 

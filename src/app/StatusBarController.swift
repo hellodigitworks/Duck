@@ -433,11 +433,19 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             hints.append(Hint(on: button) { [weak self] in self?.markHint })
         }
         if let button = line.button {
-            // While the icons are hidden the line is a wide blank, with nothing to explain.
+            // While the icons are hidden the line is a wide blank, with nothing to explain. As
+            // it narrows again macOS can say the pointer is on it when it is on the mark.
             hints.append(Hint(on: button) { [weak self] in
-                self?.isCollapsed == false ? Self.lineHint : nil
+                guard let self, !self.isCollapsed, !self.pointerIsOnMark else { return nil }
+                return Self.lineHint
             })
         }
+    }
+
+    private var pointerIsOnMark: Bool {
+        guard let markFrame else { return false }
+        // This check counts the very top row of the screen, where a pushed-up pointer rests.
+        return NSMouseInRect(NSEvent.mouseLocation, markFrame, false)
     }
 
     /// Says what each item is to VoiceOver. The hint on hover is Duck's own, see `Hint`.
