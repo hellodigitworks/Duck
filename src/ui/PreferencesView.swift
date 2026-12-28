@@ -52,7 +52,7 @@ struct PreferencesView: View {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .frame(minWidth: 360, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity, alignment: .top)
+        .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Ink.paper)
         .onAppear { login.refresh() }
     }
@@ -236,8 +236,9 @@ struct PreferencesView: View {
         Text(text)
             .font(Type.sans(12))
             .foregroundStyle(Ink.muted)
-            .padding(.bottom, 10)
             .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 10)
     }
 }
 

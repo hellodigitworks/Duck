@@ -87,6 +87,11 @@ enum FileAccess {
         return true
     }
 
+    /// True once the person has picked this location in Duck's Open panel.
+    static func wasPicked(_ location: Location) -> Bool {
+        UserDefaults.standard.data(forKey: location.bookmarkKey) != nil
+    }
+
     @MainActor
     private static func request(_ location: Location) -> Bool {
         let target = location.url.standardizedFileURL

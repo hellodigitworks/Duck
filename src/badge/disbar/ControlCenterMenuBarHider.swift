@@ -156,12 +156,9 @@ final class ControlCenterMenuBarHider {
 
     /// Safe to call from any thread.
     nonisolated static func fullDiskAccessGranted() -> Bool {
-        let dir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Group Containers/group.com.apple.controlcenter/Library/Preferences")
-        if FileManager.default.isReadableFile(atPath: dir.appendingPathComponent("group.com.apple.controlcenter.plist").path) {
-            return true
-        }
-        return (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) != nil
+        // Reads the list itself. Asking whether the file is readable says yes even when macOS would
+        // refuse to open it.
+        ControlCenterAllowlist.canRead(domainPath: controlCenterDomainPath)
     }
 
     func start(forceRestart: Bool = false) {

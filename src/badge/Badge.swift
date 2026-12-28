@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import os
 
 /// Whose badge is hidden.
 public enum BadgeAudience: String, CaseIterable, Sendable {
@@ -49,6 +50,7 @@ public final class Badge: ObservableObject {
     /// Apps whose badge still shows because Duck does not know them.
     @Published public private(set) var newApps: [BadgeApp] = []
 
+    private static let log = Logger(subsystem: "com.hdw.duck", category: "badge")
     private let defaults = UserDefaults.standard
     private var hider: ControlCenterMenuBarHider { .shared }
 
@@ -108,8 +110,12 @@ public final class Badge: ObservableObject {
     private var missingAccess: [FileAccess.Location] {
         FileAccess.forgetCachedAnswer()
         var missing: [FileAccess.Location] = []
-        if !FileAccess.controlCenterReadable() { missing.append(.controlCenter) }
+        // Reading alone is not enough: the menu bar list is only Duck's to change once it was picked.
+        if !FileAccess.wasPicked(.controlCenter) || !FileAccess.controlCenterReadable() { missing.append(.controlCenter) }
         if !FileAccess.preferencesWritable() { missing.append(.universalAccess) }
+        if !missing.isEmpty {
+            Self.log.notice("No access yet: \(missing.map(\.rawValue).joined(separator: ", "), privacy: .public)")
+        }
         return missing
     }
 
@@ -167,6 +173,7 @@ public final class Badge: ObservableObject {
     private func show(_ clients: [DetectedClient]) {
         guard isOn else { return }
         newApps = audience == .every ? [] : Self.newApps(in: clients, known: known, own: Bundle.main.bundleIdentifier)
+        if let error = hider.statusError { Self.log.error("\(String(localized: error), privacy: .public)") }
         if hider.isUnsupported {
             message = Self.notYet
         } else {

@@ -88,6 +88,18 @@ nonisolated enum ControlCenterAllowlist {
 
     private enum MenuReadError: Error { case unavailable, malformed }
 
+    /// False only when macOS refuses. A list in an unknown format was still read.
+    static func canRead(domainPath: String) -> Bool {
+        do {
+            _ = try readTrackedArray(domainPath: domainPath)
+            return true
+        } catch MenuReadError.unavailable {
+            return false
+        } catch {
+            return true
+        }
+    }
+
     static func readTrackedArray(domainPath: String) throws -> [Any] {
         try entries(in: readTrackedData(domainPath: domainPath))
     }
