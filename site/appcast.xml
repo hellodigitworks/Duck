@@ -3,20 +3,19 @@
   <channel>
     <title>Duck updates</title>
     <item>
-      <title>Duck 1.2.0</title>
-      <pubDate>Sat, 26 Dec 2026 08:29:42 +0000</pubDate>
-      <sparkle:version>1.2.0</sparkle:version>
-      <sparkle:shortVersionString>1.2.0</sparkle:shortVersionString>
+      <title>Duck 1.3.0</title>
+      <pubDate>Mon, 28 Dec 2026 11:36:45 +0000</pubDate>
+      <sparkle:version>1.3.0</sparkle:version>
+      <sparkle:shortVersionString>1.3.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
       <description><![CDATA[
     <ul>
-      <li>Duck updates itself. A new version arrives within hours and installs while you are away from the Mac. Untick Update automatically in the window to turn that off.</li>
-      <li>Report a problem, on the site under the download button. If the page breaks by itself, hdw is told.</li>
-      <li>The picture that shows when a link is shared is new: the name alone, in the middle, so no chat app cuts it.</li>
-      <li>Duck has its own look again, in the window and on the site: Exposure for the name, Inter for the rest.</li>
+      <li>Duck's mark turns orange when there is an update. Right-click it to install, or leave it and Duck installs by itself while you are away.</li>
+      <li>With Update automatically off, Duck still looks for a new version and turns orange, but downloads and installs nothing until you ask.</li>
+      <li>The hint under Duck's mark no longer gets stuck on screen, over the window below. It shows when you rest the pointer on the mark and closes when you move away or click.</li>
     </ul>
       ]]></description>
-      <enclosure url="https://github.com/hellodigitworks/Duck/releases/download/v1.2.0/Duck.zip" length="3403382" type="application/octet-stream" sparkle:edSignature="3vgLMZBcettbHOn8xPZ6j0RVttCIrVRPdW/Ykb6dK3d+zj0et/EkF18i+auf7PG9ImTaauBJty/Knn43s1iZAw==" />
+      <enclosure url="https://github.com/hellodigitworks/Duck/releases/download/v1.3.0/Duck.zip" length="3411790" type="application/octet-stream" sparkle:edSignature="HM15gC70sQSLOCIa+nHbj8gpKhFG6nosR906mAhqiW8/Ds23jLDoJq16QEQ82hy1w8CxOl+pKQF9Ls0Pt3l+DQ==" />
     </item>
   </channel>
 </rss>
