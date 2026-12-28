@@ -85,6 +85,12 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
         if install == nil { available = nil }
     }
 
+    /// A skipped version is no longer waiting, so the mark goes back at once.
+    func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice,
+                 forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState) {
+        if choice == .skip { available = nil }
+    }
+
     /// Looks now and says so either way, unlike the quiet look, which never speaks. Duck has
     /// no Dock icon, so Sparkle's window would open behind whatever is in front: coming
     /// forward first puts it where the click was. If an update is already here and waiting,
