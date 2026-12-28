@@ -1,6 +1,7 @@
 // Checks for the settings and update logic. Run: zsh scripts/test.sh
 import Foundation
 import CoreGraphics
+@testable import DuckBadge
 import DuckCore
 
 var passed = 0
@@ -150,6 +151,23 @@ do {
     check(show("1.5.1", "1.5.0", true), "the next version is shown again")
     check(show("1.4.2", "1.5.0", true), "a version that moved at all counts, even backwards")
     check(show("", "1.5.0", true) == false, "a build with no version number shows nothing")
+}
+
+// MARK: The app control badge
+
+do {
+    typealias Manager = ProtectionOverrideManager
+    check(Manager.updatedHiddenClients(["a", "b"], ids: ["b", "c"], hidden: true) == ["a", "b", "c"], "hiding adds an app once and keeps the rest")
+    check(Manager.updatedHiddenClients(["a", "b"], ids: ["b"], hidden: false) == ["a"], "showing takes out only that app")
+    check(Manager.hiddenClients(in: nil) == nil, "a list that cannot be read is never taken for an empty one")
+
+    let apps = [
+        DetectedClient(id: "known", displayName: "Known", isLiveActivityHidden: true),
+        DetectedClient(id: "duck", displayName: "Duck", isLiveActivityHidden: false),
+        DetectedClient(id: "new", displayName: "New", isLiveActivityHidden: false),
+    ]
+    check(Badge.newApps(in: apps, known: ["known"], own: "duck") == [BadgeApp(id: "new", name: "New")], "only an app Duck does not know counts as new")
+    check(LiveActivityLogWatcher.classify(line: "x MenuBarAgent[1:2] nothing to see") == nil, "other log lines mean nothing")
 }
 
 // MARK: Menu bar in use

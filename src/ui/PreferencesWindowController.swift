@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import DuckBadge
 import DuckCore
 
 /// One preferences window for the life of the app. Closing it just hides it.
@@ -11,11 +12,14 @@ final class PreferencesWindowController: NSWindowController {
     /// typed twice before, and the copy in show() went on restoring the frame from before
     /// the updates row, so the window kept coming back too short for its own contents.
     /// Bumped whenever a row is added, so nobody is handed a frame that now clips.
-    private static let frameName = "DuckPreferences3"
+    private static let frameName = "DuckPreferences4"
+
+    /// Taller where the badge row and its chips are there.
+    private static let height: CGFloat = Badge.isSupported ? 592 : 504
 
     private init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 380, height: 504),
+            contentRect: NSRect(x: 0, y: 0, width: 380, height: Self.height),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false)
@@ -27,11 +31,11 @@ final class PreferencesWindowController: NSWindowController {
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         // Small: the rows and the foot, nothing else.
-        window.contentMinSize = NSSize(width: 360, height: 472)
+        window.contentMinSize = NSSize(width: 360, height: Self.height - 32)
         window.contentViewController = NSHostingController(
             rootView: PreferencesView(preferences: .shared, login: LoginItemModel(),
-                                      updates: .shared, notes: .shared))
-        window.setContentSize(NSSize(width: 380, height: 504))
+                                      updates: .shared, notes: .shared, badge: .shared))
+        window.setContentSize(NSSize(width: 380, height: Self.height))
         window.setFrameAutosaveName(Self.frameName)
         super.init(window: window)
     }

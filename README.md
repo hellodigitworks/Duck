@@ -67,6 +67,13 @@ macOS can always find it.
 **Show in Dock.** Off by default: Duck lives in the menu bar and nowhere else. Tick it and
 Duck also gets an icon in the Dock and a place in ⌘-Tab, the moment you tick it.
 
+**Hide the app control badge.** Off by default, on macOS 27.3 and later. macOS shows a badge while an
+app controls the Mac (System & App Protection Override, once called Accessibility). Switch this on and
+Duck hides it, and the small icon macOS puts in its place. macOS asks once for access to the two settings
+files that hold them. **For apps I know** covers the apps in use when it was switched on: a new one still
+shows its badge, and Duck's menu can hide that one too. **For every app** hides them all. Switch it off
+before deleting Duck, which puts macOS's own settings back.
+
 **Updates.** Duck keeps itself up to date. It looks for a newer release every four hours,
 downloads it, checks the signature, and swaps itself over once the Mac has been left alone
 for two minutes. Untick Update automatically and it still looks, but installs nothing until
@@ -165,6 +172,7 @@ site picks up a new key on its next deploy.
 |---|---|
 | `src/data/` | Settings, start at login, the log. No screen code |
 | `src/app/` | App start-up and the menu bar items |
+| `src/badge/` | Hiding the app control badge. `disbar/` is from [disbar](https://github.com/stuible/disbar), MIT licence |
 | `src/ui/` | The mark artwork and the preferences window |
 | `scripts/` | Build script, test script, icon generator and image generator |
 | `icons/` | The duck in `duck.svg`, and the app icon made from it |

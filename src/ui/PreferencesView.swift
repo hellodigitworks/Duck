@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import DuckBadge
 import DuckCore
 
 /// The look: cream paper, ink text. Exposure for the name, Inter for the rest. Rows a
@@ -37,6 +38,7 @@ struct PreferencesView: View {
     @ObservedObject var login: LoginItemModel
     @ObservedObject var updates: Updates
     @ObservedObject var notes: ReleaseNotes
+    @ObservedObject var badge: Badge
 
     private var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
@@ -83,6 +85,7 @@ struct PreferencesView: View {
                     .disabled(!preferences.autoHide)
                     .animation(Ink.spring, value: preferences.autoHide)
                 }
+                if Badge.isSupported { badgeRow }
                 rule
                 stack("Mark") {
                     HStack(spacing: 6) {
@@ -170,6 +173,35 @@ struct PreferencesView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 12)
+    }
+
+    /// The badge macOS shows while an app controls the Mac. The chips fold away while it is off.
+    private var badgeRow: some View {
+        VStack(spacing: 0) {
+            rule
+            row("Hide the app control badge") { Toggle(isOn: badgeBinding) { EmptyView() } }
+            if let message = badge.message {
+                note(message)
+            }
+            if badge.isOn {
+                HStack(spacing: 6) {
+                    ForEach(BadgeAudience.allCases, id: \.self) { audience in
+                        Chip(audience.name, selected: badge.audience == audience) {
+                            withAnimation(Ink.motion(Ink.spring)) { badge.setAudience(audience) }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 13)
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private var badgeBinding: Binding<Bool> {
+        Binding(
+            get: { badge.isOn },
+            set: { wanted in withAnimation(Ink.motion(Ink.enter)) { badge.setOn(wanted) } })
     }
 
     /// Under the updates switch: the same look, right now, whether the switch is on or off.

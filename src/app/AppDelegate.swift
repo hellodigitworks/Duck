@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import DuckBadge
 import DuckCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -27,6 +28,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak statusBar] version in statusBar?.updateAvailable = version }
             .store(in: &cancellables)
+
+        let badge = Badge.shared
+        statusBar.hideBadge = { [weak badge] id in badge?.trust(id) }
+        badge.$newApps
+            .receive(on: DispatchQueue.main)
+            .sink { [weak statusBar] apps in statusBar?.newBadgeApp = apps.first }
+            .store(in: &cancellables)
+        badge.launch()
 
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(handleToggleNotification),
@@ -62,6 +71,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // than sliding them in over a window that has only just appeared.
         ReleaseNotes.shared.showing = true
         if !quietly { showPreferences(nil) }
+    }
+
+    /// Lets a change to macOS's settings finish, so none is left half written.
+    func applicationWillTerminate(_ notification: Notification) {
+        Badge.shared.stop()
     }
 
     /// Opening Duck again while it is running brings up the preferences window.

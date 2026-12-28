@@ -8,6 +8,13 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="Duck"
 BUNDLE_ID="com.hdw.duck"
+# DUCK_TEST=1 builds "Duck Test": a separate app with its own settings, so a
+# change can be tried without touching the Duck in use. Never with --install or --release.
+if [ -n "$DUCK_TEST" ]; then
+  [ $# -eq 0 ] || { echo "Duck Test takes no flags." >&2; exit 1; }
+  APP_NAME="Duck Test"
+  BUNDLE_ID="com.hdw.duck.test"
+fi
 # One version, one place. The VERSION file at the project root is the source, and
 # the app reads the number back out of its own Info.plist, so this is the only line
 # that ever needs changing.
@@ -58,6 +65,9 @@ cp icons/AppIcon-dark.png "$APP/Contents/Resources/AppIcon-dark.png"
 
 # What changed, so the window can show it without a network call.
 cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"
+
+# The licence of the code behind the badge switch, which asks to travel with it.
+cp src/badge/disbar/LICENSE "$APP/Contents/Resources/disbar-LICENSE.txt"
 
 # The two faces the window uses, Exposure and Inter. macOS registers everything in Resources/Fonts on its own
 # (ATSApplicationFontsPath below), so there is no font code in the app at all.
