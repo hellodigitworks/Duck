@@ -54,7 +54,7 @@ enum Mark {
             switch style {
             case .plus: plus(at: center, fraction: fraction)
             case .chevron: chevron(at: center, fraction: fraction)
-            case .dot: dot(at: center, fraction: fraction)
+            case .dot: dot(at: center, fraction: fraction, color: color ?? .black)
             case .line: line(at: center, fraction: fraction)
             case .corner: corner(at: center, fraction: fraction)
             }
@@ -124,12 +124,12 @@ enum Mark {
     }
 
     /// A filled dot at 0 that empties into a ring by 1.
-    private static func dot(at center: CGPoint, fraction: CGFloat) {
+    private static func dot(at center: CGPoint, fraction: CGFloat, color: NSColor) {
         let radius: CGFloat = 5
         let ring = NSBezierPath(ovalIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         ring.lineWidth = stroke
         ring.stroke()
-        NSColor.black.withAlphaComponent(1 - fraction).setFill()
+        color.withAlphaComponent(1 - fraction).setFill()
         ring.fill()
     }
 

@@ -16,7 +16,7 @@ final class Hint: NSObject {
     private var opening: Timer?
     private var watch: Timer?
     private var clicks: Any?
-    /// Where the pointer came to rest, and how far it may stray and still be on the item.
+    /// Where the pointer came onto the item, and how far it may stray and still be on the item.
     /// Measured from the pointer, because an item's window can report an old place.
     private var anchor = NSPoint.zero
 
@@ -41,6 +41,7 @@ final class Hint: NSObject {
 
     @objc(mouseEntered:) func mouseEntered(_ event: NSEvent) {
         close()
+        anchor = NSEvent.mouseLocation
         let timer = Timer(timeInterval: Self.delay, repeats: false) { [weak self] _ in self?.open() }
         RunLoop.main.add(timer, forMode: .common)
         opening = timer
@@ -78,7 +79,6 @@ final class Hint: NSObject {
 
     private func open() {
         opening = nil
-        anchor = NSEvent.mouseLocation
         let reach = max(button?.bounds.width ?? 0, 18)
         // The pointer may have left without a word. Then nothing opens.
         guard pointerIsOnItem(within: reach), NSEvent.pressedMouseButtons == 0,
