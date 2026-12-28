@@ -71,6 +71,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     var openPreferences: (() -> Void)?
 
+    /// The version waiting to go in. While there is one the mark is orange.
+    var updateReady: String? {
+        didSet {
+            guard updateReady != oldValue else { return }
+            mark.button?.image = markImage()
+            describeItems()
+        }
+    }
+
     private enum MenuTag: Int {
         case showHide = 1, autoHide, update, misplaced, misplacedRule
     }
@@ -401,20 +410,42 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             pusher.button?.target = nil
             pusher.button?.action = nil
         }
+        makeHints()
         describeItems()
         applyLayout()
     }
 
-    /// Says what each item is to VoiceOver, and never through a hover tooltip: on macOS 27.2
-    /// a menu bar tooltip can stay on screen after the pointer has left, over whatever window
-    /// is below. Several apps have it: https://developer.apple.com/forums/thread/856187
+    private var markHint: String {
+        if let updateReady { return "Duck \(updateReady) is ready. Right-click to install it." }
+        return lineIsMisplaced
+            ? "Drag the line back to the left of Duck to hide icons again. Right-click for options."
+            : "Click to hide or show the icons left of the line. Right-click for options."
+    }
+    private static let lineHint = "Icons left of this line hide. Hold ⌘ and drag icons across it."
+
+    /// The hints on the mark and the line. Made again whenever the items are.
+    private var hints: [Hint] = []
+
+    private func makeHints() {
+        hints.forEach { $0.close() }
+        hints = []
+        if let button = mark.button {
+            hints.append(Hint(on: button) { [weak self] in self?.markHint })
+        }
+        if let button = line.button {
+            // While the icons are hidden the line is a wide blank, with nothing to explain.
+            hints.append(Hint(on: button) { [weak self] in
+                self?.isCollapsed == false ? Self.lineHint : nil
+            })
+        }
+    }
+
+    /// Says what each item is to VoiceOver. The hint on hover is Duck's own, see `Hint`.
     private func describeItems() {
         mark.button?.setAccessibilityLabel("Duck")
-        mark.button?.setAccessibilityHelp(lineIsMisplaced
-            ? "Drag the line back to the left of Duck to hide icons again. Right-click for options."
-            : "Click to hide or show the icons left of the line. Right-click for options.")
+        mark.button?.setAccessibilityHelp(markHint)
         line.button?.setAccessibilityLabel("Duck's line")
-        line.button?.setAccessibilityHelp("Icons left of this line hide. Hold ⌘ and drag icons across it.")
+        line.button?.setAccessibilityHelp(Self.lineHint)
     }
 
     /// Sets every item's width and picture from the current state.
@@ -509,7 +540,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     // MARK: - The mark
 
     private func markImage(style: MarkStyle? = nil) -> NSImage {
-        Mark.image(style: style ?? preferences.markStyle, fraction: markFraction)
+        Mark.image(style: style ?? preferences.markStyle, fraction: markFraction, updateReady: updateReady != nil)
     }
 
     /// Turns the plus into an ✕, or back: 45 degrees in a fifth of a second. Called on
@@ -922,6 +953,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.item(withTag: MenuTag.misplacedRule.rawValue)?.isHidden = !misplaced
         menu.item(withTag: MenuTag.showHide.rawValue)?.title = isCollapsed ? "Show hidden icons" : "Hide icons"
         menu.item(withTag: MenuTag.autoHide.rawValue)?.state = preferences.autoHide ? .on : .off
+        menu.item(withTag: MenuTag.update.rawValue)?.title = updateReady.map { "Install Duck \($0)" } ?? "Check for Updates…"
     }
 
     func menuDidClose(_ menu: NSMenu) {

@@ -22,6 +22,9 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
     private var install: (() -> Void)?
     private var waiting: Timer?
 
+    /// The version that is downloaded and waiting to go in, or nil.
+    @Published private(set) var ready: String?
+
     /// The switch in the window. Sparkle keeps the real answer, so this mirrors it rather
     /// than saving a second copy that could drift out of step.
     @Published private(set) var automatic = true
@@ -64,6 +67,7 @@ final class Updates: NSObject, ObservableObject, SPUUpdaterDelegate {
                  immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
         Log.note("Update \(item.displayVersionString) is ready, waiting for a quiet moment")
         install = immediateInstallHandler
+        ready = item.displayVersionString
         waiting?.invalidate()
         waiting = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.installIfQuiet()

@@ -22,9 +22,12 @@ enum Mark {
 
     /// Frames from hidden (0) to showing (1), one set per look, drawn the first time asked.
     private static var frames: [MarkStyle: [NSImage]] = [:]
+    /// The same frames in Duck's orange, for while an update is ready.
+    private static var orangeFrames: [MarkStyle: [NSImage]] = [:]
+    private static let orange = NSColor(srgbRed: 1, green: 0.18, blue: 0, alpha: 1)
 
-    static func image(style: MarkStyle, fraction: CGFloat) -> NSImage {
-        let set = frames(for: style)
+    static func image(style: MarkStyle, fraction: CGFloat, updateReady: Bool = false) -> NSImage {
+        let set = updateReady ? orangeFrames(for: style) : frames(for: style)
         let clamped = min(max(fraction, 0), 1)
         return set[Int((clamped * CGFloat(set.count - 1)).rounded())]
     }
@@ -36,10 +39,18 @@ enum Mark {
         return set
     }
 
-    private static func draw(style: MarkStyle, fraction: CGFloat) -> NSImage {
+    private static func orangeFrames(for style: MarkStyle) -> [NSImage] {
+        if let set = orangeFrames[style] { return set }
+        let set = (0..<steps).map { draw(style: style, fraction: CGFloat($0) / CGFloat(steps - 1), color: orange) }
+        orangeFrames[style] = set
+        return set
+    }
+
+    /// No colour draws a template, which the menu bar tints for light and dark on its own.
+    private static func draw(style: MarkStyle, fraction: CGFloat, color: NSColor? = nil) -> NSImage {
         let image = NSImage(size: NSSize(width: box, height: box), flipped: false) { rect in
             let center = CGPoint(x: rect.midX, y: rect.midY)
-            NSColor.black.set()
+            (color ?? .black).set()
             switch style {
             case .plus: plus(at: center, fraction: fraction)
             case .chevron: chevron(at: center, fraction: fraction)
@@ -49,8 +60,7 @@ enum Mark {
             }
             return true
         }
-        // Template: the menu bar tints it for light and dark on its own.
-        image.isTemplate = true
+        image.isTemplate = color == nil
         return image
     }
 

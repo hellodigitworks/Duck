@@ -2,9 +2,12 @@
 
 Every release of Duck, newest first.
 
-## [1.2.1] - 2026-12-28
+## [1.3.0] - 2026-12-28
+### Added
+- Duck's mark turns orange while an update is ready. Right-click it to install straight away, or leave it and Duck installs by itself while you are away.
+
 ### Fixed
-- Duck's hint no longer gets stuck on screen, over the window below the menu bar. macOS 27.2 can leave a menu bar hint up after the pointer has moved away, so Duck no longer shows one.
+- The hint under Duck's mark no longer gets stuck on screen, over the window below. It shows when you rest the pointer on the mark and closes when you move away or click.
 
 ## [1.2.0] - 2026-12-26
 ### Added
