@@ -167,6 +167,9 @@ do {
         DetectedClient(id: "new", displayName: "New", isLiveActivityHidden: false),
     ]
     check(Badge.newApps(in: apps, known: ["known"], own: "duck") == [BadgeApp(id: "new", name: "New")], "only an app Duck does not know counts as new")
+    check(Badge.isHelper("com.maker.app.helper", of: ["com.maker.app"]), "a known app's helper is known too")
+    check(!Badge.isHelper("com.maker.apple", of: ["com.maker.app"]), "another app with a longer name is not a helper")
+    check(!Badge.isHelper("com.maker.other", of: ["com.maker"]), "a maker's name alone covers no apps")
     check(LiveActivityLogWatcher.classify(line: "x MenuBarAgent[1:2] nothing to see") == nil, "other log lines mean nothing")
 }
 

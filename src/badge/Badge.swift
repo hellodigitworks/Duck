@@ -172,6 +172,13 @@ public final class Badge: ObservableObject {
 
     private func show(_ clients: [DetectedClient]) {
         guard isOn else { return }
+        // A known app's own helper is not a new app, even when macOS lists it later.
+        let helpers = clients.map(\.id).filter { !known.contains($0) && Self.isHelper($0, of: known) }
+        if audience == .known, !helpers.isEmpty {
+            known.formUnion(helpers)
+            apply()
+            return
+        }
         newApps = audience == .every ? [] : Self.newApps(in: clients, known: known, own: Bundle.main.bundleIdentifier)
         if let error = hider.statusError { Self.log.error("\(String(localized: error), privacy: .public)") }
         if hider.isUnsupported {
@@ -179,6 +186,11 @@ public final class Badge: ObservableObject {
         } else {
             message = hider.statusError == nil ? nil : Self.lostAccess
         }
+    }
+
+    /// True for "com.maker.app.helper" when "com.maker.app" is known.
+    nonisolated static func isHelper(_ id: String, of known: Set<String>) -> Bool {
+        known.contains { $0.split(separator: ".").count >= 3 && id.hasPrefix($0 + ".") }
     }
 
     nonisolated static func newApps(in clients: [DetectedClient], known: Set<String>, own: String?) -> [BadgeApp] {
