@@ -25,7 +25,8 @@ PUBLIC_UPDATE_KEY="wLpwGKikogE3sOXZGvFoZzMSYr540Ek4DQgAR3CpvS0="
 # Build outside the Google Drive folder: Drive sync corrupts incremental
 # build state (files appear where directories should be).
 SCRATCH="$HOME/Library/Caches/duck-build"
-swift build -c release --scratch-path "$SCRATCH"
+# Only the app: the checks read Duck's internals, which a release build does not allow.
+swift build -c release --product Duck --scratch-path "$SCRATCH"
 
 # The app is assembled out here too. Drive stamps everything it syncs with tags of its
 # own, and one tagged file anywhere inside a bundle makes the signature fail to verify,
