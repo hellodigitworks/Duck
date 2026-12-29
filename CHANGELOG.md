@@ -2,6 +2,10 @@
 
 Every release of Duck, newest first.
 
+## [1.4.0] - 2026-12-29
+### Added
+- Hide the badge macOS shows while an app controls your Mac.
+
 ## [1.3.0] - 2026-12-28
 ### Added
 - Duck turns orange when there is an update.

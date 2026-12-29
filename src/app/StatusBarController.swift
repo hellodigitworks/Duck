@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import QuartzCore
+import DuckBadge
 import DuckCore
 
 /// Owns Duck's items in the menu bar and the hiding.
@@ -80,8 +81,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
     }
 
+    /// An app Duck has not seen before that is controlling the Mac, so its badge is showing.
+    var newBadgeApp: BadgeApp?
+    var hideBadge: ((String) -> Void)?
+
     private enum MenuTag: Int {
-        case showHide = 1, autoHide, update, misplaced, misplacedRule
+        case showHide = 1, autoHide, update, misplaced, misplacedRule, badge
     }
 
     init(preferences: Preferences, checkForUpdates: @escaping () -> Void) {
@@ -931,6 +936,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         autoHide.tag = MenuTag.autoHide.rawValue
         menu.addItem(autoHide)
 
+        // Only there while a new app's badge is showing.
+        let badge = NSMenuItem(title: "", action: #selector(menuHideBadge), keyEquivalent: "")
+        badge.target = self
+        badge.tag = MenuTag.badge.rawValue
+        badge.isHidden = true
+        menu.addItem(badge)
+
         menu.addItem(.separator())
 
         let prefs = NSMenuItem(title: "Preferences…", action: #selector(menuOpenPreferences), keyEquivalent: ",")
@@ -961,6 +973,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.item(withTag: MenuTag.misplacedRule.rawValue)?.isHidden = !misplaced
         menu.item(withTag: MenuTag.showHide.rawValue)?.title = isCollapsed ? "Show hidden icons" : "Hide icons"
         menu.item(withTag: MenuTag.autoHide.rawValue)?.state = preferences.autoHide ? .on : .off
+        let badge = menu.item(withTag: MenuTag.badge.rawValue)
+        badge?.isHidden = newBadgeApp == nil
+        badge?.title = "Hide the badge for \(newBadgeApp?.name ?? "")"
         menu.item(withTag: MenuTag.update.rawValue)?.title = updateAvailable.map { "Install Duck \($0)" } ?? "Check for Updates…"
     }
 
@@ -973,6 +988,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     @objc private func menuToggle() { toggle() }
     @objc private func menuToggleAutoHide() { preferences.autoHide.toggle() }
+    @objc private func menuHideBadge() {
+        if let newBadgeApp { hideBadge?(newBadgeApp.id) }
+    }
     @objc private func menuOpenPreferences() { openPreferences?() }
     @objc private func menuCheckForUpdates() { checkForUpdates() }
 }

@@ -8,6 +8,13 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="Duck"
 BUNDLE_ID="com.hdw.duck"
+# DUCK_TEST=1 builds "Duck Test": a separate app with its own settings, so a
+# change can be tried without touching the Duck in use. Never with --install or --release.
+if [ -n "$DUCK_TEST" ]; then
+  [ $# -eq 0 ] || { echo "Duck Test takes no flags." >&2; exit 1; }
+  APP_NAME="Duck Test"
+  BUNDLE_ID="com.hdw.duck.test"
+fi
 # One version, one place. The VERSION file at the project root is the source, and
 # the app reads the number back out of its own Info.plist, so this is the only line
 # that ever needs changing.
@@ -18,7 +25,8 @@ PUBLIC_UPDATE_KEY="wLpwGKikogE3sOXZGvFoZzMSYr540Ek4DQgAR3CpvS0="
 # Build outside the Google Drive folder: Drive sync corrupts incremental
 # build state (files appear where directories should be).
 SCRATCH="$HOME/Library/Caches/duck-build"
-swift build -c release --scratch-path "$SCRATCH"
+# Only the app: the checks read Duck's internals, which a release build does not allow.
+swift build -c release --product Duck --scratch-path "$SCRATCH"
 
 # The app is assembled out here too. Drive stamps everything it syncs with tags of its
 # own, and one tagged file anywhere inside a bundle makes the signature fail to verify,
@@ -58,6 +66,9 @@ cp icons/AppIcon-dark.png "$APP/Contents/Resources/AppIcon-dark.png"
 
 # What changed, so the window can show it without a network call.
 cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"
+
+# The licence of the code behind the badge switch, which asks to travel with it.
+cp src/badge/disbar/LICENSE "$APP/Contents/Resources/disbar-LICENSE.txt"
 
 # The two faces the window uses, Exposure and Inter. macOS registers everything in Resources/Fonts on its own
 # (ATSApplicationFontsPath below), so there is no font code in the app at all.
